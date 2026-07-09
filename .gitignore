@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[cod]
+*.so
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Isaac Sim / IsaacLab runtime caches
+.hf_cache/
+.runtime_cache/
+logs/
+outputs/
+wandb/
+GOMP/logs/
+GOMP/outputs/
+GOMP/wandb/
+GOMP/debug/
+
+# Generated grasp caches and model/checkpoint binaries
+GOMP/assets/grasp_cache/
+GOMP/assets/grasp_cache/*.pkl
+GOMP/assets/grasp_cache/*.lock
+GOMP/checkpoints/
+
+# Large local archives
+assets/franka_base/*.zip
+
+# TensorBoard / experiment artifacts
+events.out.tfevents.*
+*.tfevents.*
+
+
+# Editor / OS noise
+.DS_Store
+.vscode/

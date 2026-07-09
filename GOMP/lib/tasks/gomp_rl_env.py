@@ -1,0 +1,556 @@
+import os
+import json
+import re
+import numpy as np
+import torch
+import trimesh
+import torchvision.transforms as T
+from tqdm import tqdm
+import pickle
+from typing import TYPE_CHECKING, List
+
+from pxr import UsdGeom
+import isaaclab.utils.math as math_utils
+import isaacsim.core.utils.bounds as bounds_utils
+from isaaclab.envs import ManagerBasedRLEnv
+from isaaclab.assets import Articulation, RigidObject
+from lib.tasks.gomp_env_cfg import GOMPEnvCfg
+from lib.tasks.franka.franka_gomp_env_cfg import FrankaGOMPEnv
+from lib.utils.etqdm import etqdm
+
+
+class GOMPRLEnv(ManagerBasedRLEnv):
+
+    def __init__(self, cfg: GOMPEnvCfg, render_mode: str | None = None, **kwargs):
+        self._load_task_buffer(cfg)
+
+        super().__init__(cfg, render_mode, **kwargs)
+
+        self._load_data(cfg)
+        if self.random_object_friction or self.random_table_friction:
+            self._setup_material_buckets(cfg)
+
+        if self.use_dumped_grasp:
+            self._load_grasp_reference_dumped(cfg)
+        else:
+            assert False, "Recommend using dumped grasps for faster initialization and better reproducibility. (Set use_dumped_grasp to True)"
+            self._load_grasp_reference(cfg)
+
+        if self.mirror_grasps:
+            pre_computed_grasps_mirrored = self.pre_computed_grasps.clone()
+            # mirror 180 degrees along self Z axis
+            rot_z_180 = torch.tensor([
+                [-1, 0, 0, 0],
+                [0, -1, 0, 0],
+                [0, 0, 1, 0],
+                [0, 0, 0, 1],
+            ],
+                                     dtype=torch.float32,
+                                     device=cfg.sim.device).unsqueeze(0)
+            # pre_computed_grasps_mirrored = rot_z_180 @ pre_computed_grasps_mirrored
+            pre_computed_grasps_mirrored = pre_computed_grasps_mirrored @ rot_z_180
+            self.pre_computed_grasps = torch.cat([self.pre_computed_grasps, pre_computed_grasps_mirrored],
+                                                 dim=1)  # (N, 2G, 4, 4)
+        if self.auto_target:
+            self._preprocess_auto_target(cfg)
+
+    def _load_task_buffer(self, cfg: GOMPEnvCfg):
+        self.debug = cfg.debug
+        self.use_dumped_grasp = cfg.use_dumped_grasp
+        self.auto_target = True if hasattr(cfg, "auto_target") and cfg.auto_target else False
+        self.num_grasps_per_object = cfg.num_grasps_per_object
+        self.num_points = cfg.num_points
+        self.num_points_grasp = cfg.num_points_grasp
+        self.mirror_grasps = cfg.mirror_grasps
+        self.random_object_friction = cfg.random_object_friction
+        self.random_table_friction = cfg.random_table_friction
+        self.robot_init_joints_box = {
+            "min": torch.tensor(cfg.robot_init_joints_box[0], device=cfg.sim.device, dtype=torch.float32),
+            "max": torch.tensor(cfg.robot_init_joints_box[1], device=cfg.sim.device, dtype=torch.float32),
+        }
+        self.obj_operate_range = {
+            "min": torch.tensor(cfg.obj_operate_range[0], device=cfg.sim.device, dtype=torch.float32),
+            "max": torch.tensor(cfg.obj_operate_range[1], device=cfg.sim.device, dtype=torch.float32),
+        }
+        self.obj_init_position = torch.zeros((cfg.scene.num_envs, 2), device=cfg.sim.device, dtype=torch.float32)
+        self.obj_pcd_from_mesh = torch.zeros((cfg.scene.num_envs, self.num_points, 3),
+                                             device=cfg.sim.device,
+                                             dtype=torch.float32)
+        self.obj_goal_state = torch.zeros((cfg.scene.num_envs, 7), device=cfg.sim.device, dtype=torch.float32)
+        self.target_grasp = torch.zeros((cfg.scene.num_envs, 4, 4), device=cfg.sim.device, dtype=torch.float32)
+        self.obj_manip_success_buffer = torch.zeros(cfg.scene.num_envs, dtype=torch.int64, device=cfg.sim.device)
+        self.obj_lift_success_buffer = torch.zeros(cfg.scene.num_envs, dtype=torch.int64, device=cfg.sim.device)
+        self.success_env = torch.zeros(cfg.scene.num_envs, dtype=torch.bool, device=cfg.sim.device)
+        self.obj_bbox = torch.zeros((cfg.scene.num_envs, 8, 3), device=cfg.sim.device, dtype=torch.float32)
+        self.obj_verts_list = []
+        self.obj_faces_list = []
+        self.obj_verts_counts = []
+        self.obj_faces_counts = []
+
+        self.object_semantic_id = None  # auto compute when first used
+
+        self.previous_ee_state = None
+        self.previous_obj_state = None
+
+    def _load_data(self, cfg: GOMPEnvCfg):
+        self.table_height = cfg.table_height
+        self.obj_default_height = cfg.obj_default_height
+        self.obj_begin_x = cfg.obj_begin_x
+        self.obj_init_z_offset = float(os.environ.get("GOMP_OBJECT_INIT_Z_OFFSET", "0.0"))
+        object_init_pos_override = None
+        object_init_pos_raw = os.environ.get("GOMP_OBJECT_INIT_POS")
+        if object_init_pos_raw:
+            object_init_pos_override = [float(value.strip()) for value in object_init_pos_raw.split(",")]
+            if len(object_init_pos_override) != 3:
+                raise ValueError(
+                    "GOMP_OBJECT_INIT_POS must be three comma-separated values, "
+                    f"got: {object_init_pos_raw}"
+                )
+        table_height_override = os.environ.get("GOMP_TABLE_HEIGHT")
+        if table_height_override is not None:
+            self.table_height = float(table_height_override)
+        elif object_init_pos_override is not None:
+            self.table_height = object_init_pos_override[2]
+        object_init_state = []
+        del self.obj_pcd_from_mesh
+        obj_pcd_from_mesh = []
+        obj_bbox = []
+        obj_pcd_for_grasp = []
+        verts_list = []
+        faces_list = []
+        stage = self.scene.stage
+        env_origins = self.scene.env_origins
+        for env_id in range(self.num_envs):
+            if self.debug:
+                print(env_id)
+            obj_prim_path = f"/World/envs/env_{env_id}/Object"
+            cache = bounds_utils.create_bbox_cache()
+            # [min x, min y, min z, max x, max y, max z]
+            aabb = bounds_utils.compute_aabb(cache, prim_path=obj_prim_path)
+
+            if object_init_pos_override is None:
+                init_x = self.obj_begin_x
+                init_y = 0.0
+                init_z = self.table_height + self.obj_default_height - aabb[2] + self.obj_init_z_offset
+            else:
+                init_x, init_y, init_z = object_init_pos_override
+                init_z += self.obj_init_z_offset
+            object_init_state.append(
+                torch.tensor([
+                    init_x, init_y, init_z, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0
+                ],
+                             dtype=torch.float32,
+                             device=self.device))
+
+            obj_bbox.append(
+                torch.tensor([
+                    [aabb[0], aabb[1], aabb[2]],
+                    [aabb[3], aabb[1], aabb[2]],
+                    [aabb[3], aabb[4], aabb[2]],
+                    [aabb[0], aabb[4], aabb[2]],
+                    [aabb[0], aabb[1], aabb[5]],
+                    [aabb[3], aabb[1], aabb[5]],
+                    [aabb[3], aabb[4], aabb[5]],
+                    [aabb[0], aabb[4], aabb[5]],
+                ],
+                             dtype=torch.float32,
+                             device=self.device) - env_origins[env_id].unsqueeze(0) -
+                torch.tensor([self.obj_begin_x, 0.0, self.obj_default_height],
+                             dtype=torch.float32,
+                             device=self.device).unsqueeze(0))
+
+            obj_prim = stage.GetPrimAtPath(obj_prim_path)
+            if obj_prim.GetTypeName() != "Mesh":
+                mesh_prim = None
+                for child in obj_prim.GetChildren():
+                    if child.GetTypeName() == "Mesh":
+                        mesh_prim = child
+                        break
+                    elif child.GetName() == "geometry":
+                        for grandchild in child.GetChildren():
+                            if grandchild.GetTypeName() == "Mesh":
+                                mesh_prim = grandchild
+                                break
+                if mesh_prim is None:
+                    raise RuntimeError(f"No Mesh found under {obj_prim_path}")
+            else:
+                mesh_prim = obj_prim
+            mesh = UsdGeom.Mesh(mesh_prim)
+            vertices = np.array(mesh.GetPointsAttr().Get())  # (N, 3)
+            face_vertex_indices = np.array(mesh.GetFaceVertexIndicesAttr().Get(), dtype=np.int64)
+            face_vertex_counts_attr = mesh.GetFaceVertexCountsAttr().Get()
+            if face_vertex_counts_attr is None:
+                if face_vertex_indices.size % 3 != 0:
+                    raise ValueError(
+                        f"Mesh {mesh_prim.GetPath()} has non-triangular faces but no faceVertexCounts attribute."
+                    )
+                faces = face_vertex_indices.reshape(-1, 3)
+            else:
+                face_vertex_counts = np.array(face_vertex_counts_attr, dtype=np.int64)
+                tri_faces = []
+                cursor = 0
+                for face_vertex_count in face_vertex_counts:
+                    face_indices = face_vertex_indices[cursor:cursor + face_vertex_count]
+                    cursor += face_vertex_count
+                    if face_vertex_count < 3:
+                        continue
+                    for tri_i in range(1, face_vertex_count - 1):
+                        tri_faces.append([face_indices[0], face_indices[tri_i], face_indices[tri_i + 1]])
+                if cursor != face_vertex_indices.size:
+                    raise ValueError(
+                        f"Mesh {mesh_prim.GetPath()} faceVertexCounts do not match faceVertexIndices length."
+                    )
+                if not tri_faces:
+                    raise ValueError(f"Mesh {mesh_prim.GetPath()} has no valid triangular faces.")
+                faces = np.asarray(tri_faces, dtype=np.int64)
+            """
+            # NOTE: here is code handle two kinds of scene graph structure below
+            e.g. YCB, scale=1.0
+            /World
+            └── envs
+                └── env_0
+                        └── Object_0        ← Xform prim created by MultiAssetSpawner
+                            └── object_root (from USD file)
+                                └── some_name (Mesh)
+            e.g. GraspFactory, scale=0.001
+            /World
+            └── envs
+                └── env_0
+                        └── Object_0        ← Xform prim created by MultiAssetSpawner
+                            └── object_root (from USD file)
+                                └── geometry
+                                    └── Mesh
+            """
+            if obj_prim.GetTypeName() != "Mesh":
+                check = False
+                for child in obj_prim.GetChildren():
+                    if child.GetTypeName() == "Mesh":
+                        xform = UsdGeom.Xformable(mesh_prim)
+                        transform_matrix = xform.GetLocalTransformation()  # 4x4 Gf.Matrix4d
+                        transform_matrix = np.array(transform_matrix)
+                        vertices_h = np.concatenate([vertices, np.ones((vertices.shape[0], 1))], axis=1)
+                        vertices_transformed = (transform_matrix @ vertices_h.T).T[:, :3]
+                        check = True
+                        break
+                    elif child.GetName() == "geometry":
+                        geom_xform = UsdGeom.Xformable(child)
+                        mesh_xform = UsdGeom.Xformable(mesh_prim)
+                        T_obj_geom = np.array(geom_xform.GetLocalTransformation())
+                        T_geom_mesh = np.array(mesh_xform.GetLocalTransformation())
+                        T_obj_mesh = T_obj_geom @ T_geom_mesh
+                        vertices_h = np.concatenate([vertices, np.ones((vertices.shape[0], 1))], axis=1)
+                        vertices_transformed = (T_obj_mesh @ vertices_h.T).T[:, :3]
+                        check = True
+                        break
+                assert check, f"No Mesh found under {obj_prim_path}"
+            else:
+                vertices_transformed = vertices
+
+            xform = UsdGeom.Xformable(obj_prim)
+            scale_attr = xform.GetPrim().GetAttribute("xformOp:scale")
+            sx, sy, sz = scale_attr.Get()
+            scale = np.array([sx, sy, sz])
+            vertices_transformed = vertices_transformed * scale[np.newaxis, :]
+
+            verts_list.append(torch.tensor(vertices_transformed, dtype=torch.float32, device=self.device))
+            faces_list.append(torch.tensor(faces, dtype=torch.int32, device=self.device))
+
+            tri_mesh = trimesh.Trimesh(vertices=vertices_transformed, faces=faces, process=False)
+            # sampled_points, face_indices = trimesh.sample.sample_surface_even(tri_mesh, self.num_points)
+            sampled_points, face_indices = trimesh.sample.sample_surface(tri_mesh, self.num_points)
+            obj_pcd_from_mesh.append(torch.tensor(sampled_points, dtype=torch.float32, device=self.device))  # (512, 3)
+
+            # grasp_pcd, _ = trimesh.sample.sample_surface_even(tri_mesh, self.num_points_grasp)
+            grasp_pcd, _ = trimesh.sample.sample_surface(tri_mesh, self.num_points_grasp)
+            obj_pcd_for_grasp.append(torch.tensor(grasp_pcd, dtype=torch.float32, device=self.device))  # (1000, 3)
+
+        self.obj_init_states = torch.stack(object_init_state, dim=0)  # (num_envs, 13)
+        self.obj_pcd_from_mesh = torch.stack(obj_pcd_from_mesh, dim=0)  # (num_envs, 512, 3)
+        self.obj_pcd_for_grasp = torch.stack(obj_pcd_for_grasp, dim=0)  # (num_envs, 1000, 3)
+        self.obj_bbox = torch.stack(obj_bbox, dim=0)  # (num_envs, 8, 3)
+        self.obj_verts_list = verts_list
+        self.obj_faces_list = faces_list
+        self.obj_verts_counts = [v.shape[0] if v is not None else 0 for v in verts_list]
+        self.obj_faces_counts = [f.shape[0] if f is not None else 0 for f in faces_list]
+
+    def _setup_material_buckets(self, cfg):
+        """Sample a small set of materials used to randomize friction on reset."""
+        # per-reset physics material randomization
+        self._object_friction_range = getattr(cfg, "object_friction_range", (0.3, 0.9))
+        self._object_dynamic_friction_range = getattr(cfg, "object_dynamic_friction_range", self._object_friction_range)
+        self._object_restitution_range = getattr(cfg, "object_restitution_range", (0.0, 0.0))
+        self._table_friction_range = getattr(cfg, "table_friction_range", (0.5, 0.5))
+        self._table_dynamic_friction_range = getattr(cfg, "table_dynamic_friction_range", self._table_friction_range)
+        self._friction_num_buckets = getattr(cfg, "friction_num_buckets", 32)
+        self._object_friction_make_consistent = getattr(cfg, "object_friction_make_consistent", True)
+        self._table_friction_make_consistent = getattr(cfg, "table_friction_make_consistent", True)
+        self._object_material_buckets = None
+        self._table_material_buckets = None
+
+        if self._friction_num_buckets <= 0:
+            return
+
+        if self._object_friction_range is None:
+            pass
+        else:
+            object_ranges = torch.tensor([
+                self._object_friction_range,
+                self._object_dynamic_friction_range,
+                self._object_restitution_range,
+            ],
+                                         device="cpu",
+                                         dtype=torch.float32)
+            self._object_material_buckets = math_utils.sample_uniform(object_ranges[:, 0],
+                                                                      object_ranges[:, 1],
+                                                                      (self._friction_num_buckets, 3),
+                                                                      device="cpu")
+            if self._object_friction_make_consistent:
+                self._object_material_buckets[:, 1] = torch.min(self._object_material_buckets[:, 0],
+                                                                self._object_material_buckets[:, 1])
+
+        if self._table_friction_range is None:
+            pass
+        else:
+            table_ranges = torch.tensor([
+                self._table_friction_range,
+                self._table_dynamic_friction_range,
+                [0.0, 0.0],
+            ],
+                                        device="cpu",
+                                        dtype=torch.float32)
+            self._table_material_buckets = math_utils.sample_uniform(table_ranges[:, 0],
+                                                                     table_ranges[:, 1],
+                                                                     (self._friction_num_buckets, 3),
+                                                                     device="cpu")
+            if self._table_friction_make_consistent:
+                self._table_material_buckets[:, 1] = torch.min(self._table_material_buckets[:, 0],
+                                                               self._table_material_buckets[:, 1])
+
+        self._randomize_material_properties(None)
+
+    def _randomize_material_properties(self, env_ids: torch.Tensor | None):
+        """Assign random friction/restitution to the object shapes for selected envs."""
+        if env_ids is None:
+            env_ids_cpu = torch.arange(self.num_envs, device="cpu")
+        elif isinstance(env_ids, torch.Tensor):
+            env_ids_cpu = env_ids.to("cpu")
+        else:
+            env_ids_cpu = torch.tensor(list(env_ids), dtype=torch.long, device="cpu")
+        if env_ids_cpu.numel() == 0:
+            return
+
+        if self.random_object_friction:
+            if self._object_material_buckets is None:
+                pass
+            else:
+                object_asset: RigidObject = self.scene["object"]
+                total_shapes = object_asset.root_physx_view.max_shapes
+                bucket_ids = torch.randint(0,
+                                           self._object_material_buckets.shape[0], (len(env_ids_cpu), total_shapes),
+                                           device="cpu")
+                materials = object_asset.root_physx_view.get_material_properties()
+                materials[env_ids_cpu] = self._object_material_buckets[bucket_ids]
+                object_asset.root_physx_view.set_material_properties(materials, env_ids_cpu)
+
+        if self.random_table_friction:
+            if self._table_material_buckets is None:
+                pass
+            else:
+                table_asset: RigidObject = self.scene["table"]
+                table_total_shapes = table_asset.root_physx_view.max_shapes
+                table_bucket_ids = torch.randint(0,
+                                                 self._object_material_buckets.shape[0],
+                                                 (len(env_ids_cpu), table_total_shapes),
+                                                 device="cpu")
+                table_materials = table_asset.root_physx_view.get_material_properties()
+                table_materials[env_ids_cpu] = self._object_material_buckets[table_bucket_ids]
+                table_asset.root_physx_view.set_material_properties(table_materials, env_ids_cpu)
+
+    def _load_grasp_reference(self, cfg: GOMPEnvCfg):
+        from se3dif import load_model, Grasp_AnnealedLD
+        device = cfg.sim.device
+        batch = 100
+        net_scale = 8
+        center_P = True
+
+        model_args = {'device': device, 'pretrained_model': 'grasp_dif_multi'}
+        model = load_model(model_args)
+        generator = Grasp_AnnealedLD(model, batch=batch, T=70, T_fit=50, k_steps=2, device=device)
+
+        self.pre_computed_grasps = []
+        rot_z_90 = torch.tensor([
+            [0, -1, 0, 0],
+            [1, 0, 0, 0],
+            [0, 0, 1, 0],
+            [0, 0, 0, 1],
+        ],
+                                dtype=torch.float32,
+                                device=device).unsqueeze(0)
+        for env_id in etqdm(range(self.num_envs), desc="Precomputing grasps"):
+            P = self.obj_pcd_for_grasp[env_id].to(device)
+
+            P *= net_scale
+            if center_P:
+                P_mean = torch.mean(P, 0)
+                P += -P_mean
+
+            generator.model.set_latent(P[None, ...], batch=generator.batch)
+
+            ## Generate Grasps in batch
+            H = torch.zeros(0, 4, 4).to(generator.device)
+            batch = generator.batch
+            for i in range(0, self.num_grasps_per_object, batch):
+                H_episode = generator.sample(batch=batch)
+                ## Shift to CoM of the object
+                if center_P:
+                    H_episode[:, :3, -1] = H_episode[:, :3, -1] + P_mean
+                ## Rescale
+                H_episode[:, :3, -1] = H_episode[:, :3, -1] / net_scale
+                H = torch.cat((H, H_episode), 0)
+            H = H @ rot_z_90.repeat(H.shape[0], 1, 1)
+            self.pre_computed_grasps.append(H.to(cfg.sim.device))  # (G, 4, 4)
+
+        self.pre_computed_grasps = torch.stack(self.pre_computed_grasps, dim=0)  # (N, G, 4, 4)
+
+        del generator
+        del model
+        del self.obj_pcd_for_grasp
+
+    def _load_grasp_reference_dumped(self, cfg: FrankaGOMPEnv):
+        import hashlib
+        meta_data_compute_md5 = []
+        for meta in cfg.meta_data:
+            meta_copy = meta.copy()
+            if "random_density" in meta_copy:
+                del meta_copy["random_density"]
+            meta_data_compute_md5.append(meta_copy)
+        self.pre_grasp_cache_identifier_dict = {
+            "meta_data": meta_data_compute_md5,
+            "num_envs": self.num_envs,
+            "num_grasps_per_object": self.num_grasps_per_object,
+            "random_mass": cfg.random_mass,
+            "random_scale": cfg.random_scale,
+            "scale_range": cfg.scale_range,
+            "max_num_meta_cache_buffer": cfg.max_num_meta_cache_buffer,
+            "random_scale_cache_identifier": cfg.random_scale_cache_identifier,
+            "cache_random_scale": cfg.cache_random_scale,
+        }
+        self.pre_grasp_cache_identifier_raw = json.dumps(self.pre_grasp_cache_identifier_dict, sort_keys=True)
+        self.pre_grasp_cache_identifier = hashlib.md5(self.pre_grasp_cache_identifier_raw.encode("ascii")).hexdigest()
+        mass_info = "_rm" if cfg.random_mass else ""
+        scale_info = "_rs" if cfg.random_scale else ""
+        pre_grasp_cache_file_name = f"pre_computed_{self.num_grasps_per_object}grasps_{self.num_envs}envs{mass_info}{scale_info}_{self.pre_grasp_cache_identifier}.pkl"
+        pwd = os.getcwd()
+        cache_path = os.path.join(pwd, "assets/grasp_cache", pre_grasp_cache_file_name)
+        force_recompute = os.environ.get("GOMP_FORCE_RECOMPUTE_GRASPS", "0") == "1"
+
+        if force_recompute:
+            rank = os.environ.get("LOCAL_RANK", "0")
+            print(f"Forcing grasp recomputation on local rank {rank}; ignoring dumped cache at {cache_path}")
+            self._load_grasp_reference(cfg)
+        elif os.path.exists(cache_path):
+            print(f"Loading dumped grasps from {cache_path}")
+            del self.obj_pcd_for_grasp
+            # with open("assets/pre_computed_10grasps_4096_20251110.pkl", "rb") as f:
+            with open(cache_path, "rb") as f:
+                pre_computed_grasps = pickle.load(f)
+            self.pre_computed_grasps = torch.tensor(pre_computed_grasps[:self.num_envs],
+                                                    dtype=torch.float32,
+                                                    device=cfg.sim.device)  # (N, G, 4, 4)
+        else:
+            cache_dir = os.path.dirname(cache_path)
+            fallback_candidates = []
+            allow_fallback = os.environ.get("GOMP_ALLOW_GRASP_CACHE_FALLBACK", "0") == "1"
+            if allow_fallback and os.path.isdir(cache_dir):
+                for file_name in os.listdir(cache_dir):
+                    match = re.match(
+                        rf"pre_computed_{self.num_grasps_per_object}grasps_(\d+)envs.*\.pkl$",
+                        file_name,
+                    )
+                    if match is None:
+                        continue
+                    cached_num_envs = int(match.group(1))
+                    if cached_num_envs >= self.num_envs:
+                        fallback_candidates.append((cached_num_envs, os.path.join(cache_dir, file_name)))
+            if fallback_candidates:
+                cached_num_envs, fallback_path = min(fallback_candidates, key=lambda item: item[0])
+                print(
+                    f"No exact dumped grasps found at {cache_path}; "
+                    f"using {cached_num_envs}-env cache and slicing: {fallback_path}"
+                )
+                del self.obj_pcd_for_grasp
+                with open(fallback_path, "rb") as f:
+                    pre_computed_grasps = pickle.load(f)
+                self.pre_computed_grasps = torch.tensor(pre_computed_grasps[:self.num_envs],
+                                                        dtype=torch.float32,
+                                                        device=cfg.sim.device)
+                return
+
+            print(f"No dumped grasps found at {cache_path}, computing grasps...")
+            self._load_grasp_reference(cfg)
+            os.makedirs(os.path.dirname(cache_path), exist_ok=True)
+            print(f"Dumping pre-computed grasps to {cache_path}")
+            with open(cache_path, "wb") as f:
+                pickle.dump(self.pre_computed_grasps.detach().cpu(), f)
+
+            print("Pre-computed grasp generation and dumping completed.")
+            print("The training/evaluation process has been terminated intentionally to avoid an unknown issue.")
+            print("Please re-run the process to continue, with the pre-computed grasps loaded from the dumped file.")
+
+            exit(0)
+
+    def _preprocess_auto_target(self, cfg: GOMPEnvCfg):
+        auto_grasp_targets = []
+        rot_180_x = torch.tensor([[1, 0, 0, 0], [0, -1, 0, 0], [0, 0, -1, 0], [0, 0, 0, 1]],
+                                 dtype=torch.float32,
+                                 device=self.device).unsqueeze(0).repeat(self.num_envs, 1, 1)
+
+        for i in range(self.pre_computed_grasps.shape[1]):
+            # for pre_computed_grasps obj_to_w is eye(4)
+            grasp_to_obj = self.pre_computed_grasps[:, i, :, :]  # (N, 4, 4)
+            T = rot_180_x @ torch.linalg.inv(grasp_to_obj)  # (N, 4, 4)
+
+            obj_pcd_T = (T[:, :3, :3] @ self.obj_pcd_from_mesh.permute(0, 2, 1)).permute(0, 2, 1)
+            target_obj_z = self.table_height - torch.min(obj_pcd_T[:, :, 2], dim=1).values  # (N,)
+            target_obj_xyz = torch.cat(
+                [target_obj_z.unsqueeze(1) * 0.0,
+                 target_obj_z.unsqueeze(1) * 0.0,
+                 target_obj_z.unsqueeze(1)], dim=1)
+            auto_grasp_targets.append(torch.cat([target_obj_xyz, math_utils.quat_from_matrix(T[:, :3, :3])], dim=1))
+        self.auto_grasp_targets = torch.stack(auto_grasp_targets, dim=1)  # (N, G, 7)
+
+        self.sticky_mgr = StickyTargetManager(num_envs=self.num_envs,
+                                              num_goals=self.auto_grasp_targets.shape[1],
+                                              device=self.device)
+
+
+class StickyTargetManager:
+    """Per-env sticky target selection with hysteresis."""
+
+    def __init__(self, num_envs: int, num_goals: int, switch_threshold: float = 0.02, device="cuda"):
+        self.active_idx = torch.zeros(num_envs, dtype=torch.long, device=device)
+        self.prev_best_dist = torch.ones(num_envs, device=device) * 999.0
+        self.switch_th = switch_threshold
+        self.num_goals = num_goals
+        self.device = device
+
+    @torch.no_grad()
+    def update(self, mean_distances: torch.Tensor):
+        """Select active goal indices with hysteresis logic.
+        Args:
+            mean_distances: (num_envs, num_goals)
+        Returns:
+            active_idx: (num_envs,)
+        """
+        min_dist, min_idx = torch.min(mean_distances, dim=1)
+        curr_idx = self.active_idx
+
+        # current target distance
+        curr_dist = mean_distances[torch.arange(mean_distances.size(0), device=self.device), curr_idx]
+        # if new target is significantly better than current target -> switch
+        better = (curr_dist - min_dist) > self.switch_th
+        curr_idx[better] = min_idx[better]
+
+        self.active_idx = curr_idx
+        self.prev_best_dist = min_dist
+        return self.active_idx

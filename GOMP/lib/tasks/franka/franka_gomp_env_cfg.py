@@ -1,0 +1,573 @@
+# Copyright (c) 2022-2025, The Isaac Lab Project Developers (https://github.com/isaac-sim/IsaacLab/blob/main/CONTRIBUTORS.md).
+# All rights reserved.
+#
+# SPDX-License-Identifier: BSD-3-Clause
+
+import isaaclab.sim as sim_utils
+from isaaclab.assets import RigidObjectCfg, ArticulationCfg, AssetBaseCfg
+from isaaclab.sensors import FrameTransformerCfg
+from isaaclab.sensors.frame_transformer.frame_transformer_cfg import OffsetCfg
+from isaaclab.sim.schemas.schemas_cfg import RigidBodyPropertiesCfg
+from isaaclab.sim.spawners.from_files.from_files_cfg import UsdFileCfg, UrdfFileCfg
+from isaaclab.sim.converters import UrdfConverter, UrdfConverterCfg
+from isaaclab.utils import configclass
+from isaaclab.utils.assets import ISAAC_NUCLEUS_DIR
+from isaaclab.utils.types import ArticulationActions
+from isaaclab.controllers.differential_ik_cfg import DifferentialIKControllerCfg
+from isaaclab.envs.mdp.actions.actions_cfg import DifferentialInverseKinematicsActionCfg
+from isaaclab.envs.mdp.actions import RelativeJointPositionAction
+from isaaclab.envs.mdp.actions.task_space_actions import DifferentialInverseKinematicsAction
+from isaaclab.actuators import ImplicitActuatorCfg, ImplicitActuator
+from isaaclab.markers.config import FRAME_MARKER_CFG  # isort: skip
+from isaaclab_assets.robots.franka import FRANKA_PANDA_CFG, FRANKA_PANDA_HIGH_PD_CFG  # isort: skip
+from dataclasses import MISSING
+from isaaclab.managers.action_manager import ActionTerm
+
+from lib.tasks import mdp
+from lib.tasks.gomp_env_cfg import GOMPEnvCfg, GOMPUnseenEnvCfg, GOMPActionCurriEnvCfg
+from lib.tasks.gomp_stu_env_cfg import GOMPStuEnvCfg, GOMPStuUnseenEnvCfg
+
+import os
+import json
+import torch
+import math
+import numpy as np
+from scipy.spatial.transform import Rotation as R
+
+
+def _env_vec3(name: str, default: list[float]) -> list[float]:
+    raw_value = os.environ.get(name)
+    if raw_value is None:
+        return default
+    values = [float(value.strip()) for value in raw_value.split(",")]
+    if len(values) != 3:
+        raise ValueError(f"{name} must be three comma-separated values, got: {raw_value}")
+    return values
+
+
+def _robotiq_closed_position_rad() -> float:
+    raw_rad = os.environ.get("GOMP_ROBOTIQ_CLOSED_POS_RAD")
+    if raw_rad is not None:
+        return float(raw_rad)
+    closed_deg = float(os.environ.get("GOMP_ROBOTIQ_CLOSED_POS_DEG", "47.0"))
+    return math.radians(closed_deg)
+
+
+FRANKA_PANDA_CFG_CUSTOM = ArticulationCfg(
+    spawn=sim_utils.UsdFileCfg(
+        usd_path=os.path.join(os.getcwd(), "assets/franka_panda/franka_panda.usd"),
+        activate_contact_sensors=False,
+        rigid_props=sim_utils.RigidBodyPropertiesCfg(
+            disable_gravity=True,
+            max_depenetration_velocity=5.0,
+        ),
+        articulation_props=sim_utils.ArticulationRootPropertiesCfg(enabled_self_collisions=True,
+                                                                   solver_position_iteration_count=8,
+                                                                   solver_velocity_iteration_count=0),
+        # collision_props=sim_utils.CollisionPropertiesCfg(contact_offset=0.005, rest_offset=0.0),
+    ),
+    init_state=ArticulationCfg.InitialStateCfg(joint_pos={
+        "panda_joint1": 0.0,
+        "panda_joint2": -0.569,
+        "panda_joint3": 0.0,
+        "panda_joint4": -2.810,
+        "panda_joint5": 0.0,
+        "panda_joint6": 3.037,
+        "panda_joint7": 0.741,
+        "panda_finger_joint.*": 0.00,
+    },),
+    actuators={
+        "panda_shoulder":
+            ImplicitActuatorCfg(
+                joint_names_expr=["panda_joint[1-4]"],
+                effort_limit_sim=87.0,
+                stiffness=400.0,
+                damping=80.0,
+            ),
+        "panda_forearm":
+            ImplicitActuatorCfg(
+                joint_names_expr=["panda_joint[5-7]"],
+                effort_limit_sim=12.0,
+                stiffness=400.0,
+                damping=80.0,
+            ),
+        "panda_hand":
+            ImplicitActuatorCfg(
+                joint_names_expr=["panda_finger_joint.*"],
+                effort_limit_sim=200.0,
+                stiffness=2e3,
+                damping=1e2,
+            ),
+    },
+    soft_joint_pos_limit_factor=1.0,
+)
+
+
+class ClippedDifferentialIKAction(DifferentialInverseKinematicsAction):
+
+    def __init__(self, cfg, env):
+        super().__init__(cfg, env)
+
+        assert self.cfg.clip is None and self.cfg.scale == 1.0, "ClippedDifferentialIKAction will overwrite clip and scale"
+        assert getattr(cfg, "action_clip", None) is not None, "You must provide cfg.action_clip"
+        assert getattr(cfg, "action_scale", None) is not None, "You must provide cfg.action_scale"
+
+        self._clip = torch.tensor([[-float("inf"), float("inf")]],
+                                  device=self.device).repeat(self.num_envs, self.action_dim, 1)
+        self._clip[:, :, 0] = torch.tensor(cfg.action_clip[0], device=self.device).repeat(self.num_envs, 1)
+        self._clip[:, :, 1] = torch.tensor(cfg.action_clip[1], device=self.device).repeat(self.num_envs, 1)
+        self._scale = torch.tensor(cfg.action_scale, device=self.device).repeat(self.num_envs, 1)
+
+
+@configclass
+class ClippedDifferentialInverseKinematicsActionCfg(DifferentialInverseKinematicsActionCfg):
+    class_type: type[ActionTerm] = ClippedDifferentialIKAction
+    action_scale: tuple[float, float, float, float, float, float] = MISSING
+    action_clip: tuple[
+        tuple[float, float, float, float, float, float],
+        tuple[float, float, float, float, float, float],
+    ] = MISSING
+
+
+@configclass
+class FrankaGOMPEnv(GOMPEnvCfg):
+
+    def _load_robot_custom(self):
+        # Set Franka as robot
+        self.scene.robot = FRANKA_PANDA_CFG_CUSTOM.replace(prim_path="{ENV_REGEX_NS}/Robot")
+        # Set actions for the specific robot type (franka)
+
+        # this is specific to specific ursd/usd
+        ee_offset = OffsetCfg(
+            pos=[0.0, 0.0, 0.2104],
+            rot=R.from_euler('zyx',
+                             np.array([-45, 0, 0]) * math.pi / 180).as_quat(scalar_first=True).tolist(),
+        )
+
+        max_pos = self.max_pos
+        max_ori = self.max_ori
+
+        self.actions.arm_action = ClippedDifferentialInverseKinematicsActionCfg(
+            asset_name="robot",
+            joint_names=["panda_joint.*"],
+            # body_name="panda_hand",
+            body_name="panda_link7",  # specific to usd
+            controller=DifferentialIKControllerCfg(command_type="pose", use_relative_mode=True, ik_method="dls"),
+            body_offset=ee_offset,
+            action_scale=(max_pos, max_pos, max_pos, max_ori, max_ori, max_ori),
+            action_clip=(
+                (-max_pos, -max_pos, -max_pos, -max_ori, -max_ori, -max_ori),  # min values
+                (max_pos, max_pos, max_pos, max_ori, max_ori, max_ori)  # max values
+            ),
+        )
+
+        # Listens to the required transforms
+        marker_cfg = FRAME_MARKER_CFG.copy()
+        marker_cfg.markers["frame"].scale = (0.1, 0.1, 0.1)
+        marker_cfg.prim_path = "/Visuals/FrameTransformer"
+        self.scene.ee_frame = FrameTransformerCfg(
+            prim_path="{ENV_REGEX_NS}/Robot/panda_link0",
+            debug_vis=self.ee_debug_vis,
+            visualizer_cfg=marker_cfg,
+            target_frames=[
+                FrameTransformerCfg.FrameCfg(
+                    # prim_path="{ENV_REGEX_NS}/Robot/panda_hand",
+                    prim_path="{ENV_REGEX_NS}/Robot/panda_link7",  # specific to usd
+                    name="end_effector",
+                    offset=ee_offset,
+                ),
+            ],
+        )
+
+    def _load_robot(self):
+        robot_usd = os.environ.get("GOMP_ROBOT_USD") or os.environ.get("GOMP_COMBINED_SCENE_USD")
+        if robot_usd:
+            # Spawn a custom USD that contains the Franka articulation.
+            robotiq_closed_pos = _robotiq_closed_position_rad()
+            robotiq_default_joints = [robotiq_closed_pos, 0.0, 0.0, 0.0, 0.0, 0.0]
+            self.robot_init_joints_box = [
+                list(self.robot_init_joints_box[0][:7]) + robotiq_default_joints,
+                list(self.robot_init_joints_box[1][:7]) + robotiq_default_joints,
+            ]
+            ROBOT_CFG = FRANKA_PANDA_HIGH_PD_CFG.replace(prim_path="{ENV_REGEX_NS}/Robot")
+            ROBOT_CFG.spawn = sim_utils.UsdFileCfg(
+                usd_path=robot_usd,
+                activate_contact_sensors=False,
+                rigid_props=sim_utils.RigidBodyPropertiesCfg(
+                    disable_gravity=True,
+                    max_depenetration_velocity=5.0,
+                ),
+                articulation_props=sim_utils.ArticulationRootPropertiesCfg(
+                    enabled_self_collisions=True,
+                    solver_position_iteration_count=8,
+                    solver_velocity_iteration_count=0,
+                ),
+            )
+            robot_root = os.environ.get("GOMP_ROBOT_ARTICULATION_ROOT", "/franka")
+            if not robot_root.startswith("/"):
+                robot_root = f"/{robot_root}"
+            ROBOT_CFG.articulation_root_prim_path = robot_root
+            ROBOT_CFG.init_state.joint_pos.pop("panda_finger_joint.*", None)
+            ROBOT_CFG.actuators.pop("panda_hand", None)
+            ROBOT_CFG.init_state.joint_pos["finger_joint"] = robotiq_closed_pos
+            ROBOT_CFG.init_state.joint_pos["right_outer_knuckle_joint"] = 0.00
+            ROBOT_CFG.init_state.joint_pos["right_inner_finger_joint"] = 0.00
+            ROBOT_CFG.init_state.joint_pos["right_inner_finger_knuckle_joint"] = 0.00
+            ROBOT_CFG.init_state.joint_pos["left_inner_finger_joint"] = 0.00
+            ROBOT_CFG.init_state.joint_pos["left_inner_finger_knuckle_joint"] = 0.00
+            ROBOT_CFG.actuators["robotiq_gripper"] = ImplicitActuatorCfg(
+                joint_names_expr=["finger_joint"],
+                effort_limit_sim=1000.0,
+                stiffness=10000.0,
+                damping=1000.0,
+            )
+            self.scene.robot = ROBOT_CFG
+
+            ee_offset_pos = _env_vec3("GOMP_EE_OFFSET_POS", [0.0, 0.0, 0.15])
+            ee_offset = OffsetCfg(pos=ee_offset_pos)
+            ee_target_prim = os.environ.get("GOMP_EE_TARGET_PRIM", f"{robot_root}/panda_hand")
+            if not ee_target_prim.startswith("/"):
+                ee_target_prim = f"{robot_root}/{ee_target_prim}"
+            ee_target_prim_path = f"{{ENV_REGEX_NS}}/Robot{ee_target_prim}"
+            ee_frame_offset = OffsetCfg(pos=_env_vec3("GOMP_EE_FRAME_OFFSET_POS", ee_offset_pos))
+            max_pos = self.max_pos
+            max_ori = self.max_ori
+
+            self.actions.arm_action = ClippedDifferentialInverseKinematicsActionCfg(
+                asset_name="robot",
+                joint_names=["panda_joint.*"],
+                body_name="panda_hand",
+                controller=DifferentialIKControllerCfg(command_type="pose", use_relative_mode=True, ik_method="dls"),
+                body_offset=ee_offset,
+                action_scale=(max_pos, max_pos, max_pos, max_ori, max_ori, max_ori),
+                action_clip=(
+                    (-max_pos, -max_pos, -max_pos, -max_ori, -max_ori, -max_ori),
+                    (max_pos, max_pos, max_pos, max_ori, max_ori, max_ori),
+                ),
+            )
+
+            marker_cfg = FRAME_MARKER_CFG.copy()
+            marker_cfg.markers["frame"].scale = (0.1, 0.1, 0.1)
+            marker_cfg.prim_path = "/Visuals/FrameTransformer"
+            self.scene.ee_frame = FrameTransformerCfg(
+                prim_path=f"{{ENV_REGEX_NS}}/Robot{robot_root}/panda_link0",
+                debug_vis=self.ee_debug_vis,
+                visualizer_cfg=marker_cfg,
+                target_frames=[
+                    FrameTransformerCfg.FrameCfg(
+                        prim_path=ee_target_prim_path,
+                        name="end_effector",
+                        offset=ee_frame_offset,
+                    ),
+                ],
+            )
+            return
+
+        # Set Franka as robot
+        ROBOT_CFG = FRANKA_PANDA_HIGH_PD_CFG.replace(prim_path="{ENV_REGEX_NS}/Robot")
+        ROBOT_CFG.init_state.joint_pos["panda_finger_joint.*"] = 0.00
+        self.scene.robot = ROBOT_CFG
+        # Set actions for the specific robot type (franka)
+
+        # this is specific to specific ursd/usd
+        ee_offset = OffsetCfg(pos=[0.0, 0.0, 0.1034])
+
+        max_pos = self.max_pos
+        max_ori = self.max_ori
+
+        self.actions.arm_action = ClippedDifferentialInverseKinematicsActionCfg(
+            asset_name="robot",
+            joint_names=["panda_joint.*"],
+            body_name="panda_hand",
+            controller=DifferentialIKControllerCfg(command_type="pose", use_relative_mode=True, ik_method="dls"),
+            body_offset=ee_offset,
+            action_scale=(max_pos, max_pos, max_pos, max_ori, max_ori, max_ori),
+            action_clip=(
+                (-max_pos, -max_pos, -max_pos, -max_ori, -max_ori, -max_ori),  # min values
+                (max_pos, max_pos, max_pos, max_ori, max_ori, max_ori)  # max values
+            ),
+        )
+
+        # Listens to the required transforms
+        marker_cfg = FRAME_MARKER_CFG.copy()
+        marker_cfg.markers["frame"].scale = (0.1, 0.1, 0.1)
+        marker_cfg.prim_path = "/Visuals/FrameTransformer"
+        self.scene.ee_frame = FrameTransformerCfg(
+            prim_path="{ENV_REGEX_NS}/Robot/panda_link0",
+            debug_vis=self.ee_debug_vis,
+            visualizer_cfg=marker_cfg,
+            target_frames=[
+                FrameTransformerCfg.FrameCfg(
+                    prim_path="{ENV_REGEX_NS}/Robot/panda_hand",
+                    name="end_effector",
+                    offset=ee_offset,
+                ),
+            ],
+        )
+
+    def _mass_scale_dr(self, meta_data):
+        origin_len = len(meta_data)
+        new_meta_ids = torch.arange(self.max_num_meta_cache_buffer) % origin_len
+        new_meta_data = [meta_data[i] for i in new_meta_ids]
+        return_meta_data = []
+
+        if self.random_scale and self.use_dumped_grasp:
+            import hashlib
+            random_scale_cache_identifier_dict = {
+                "meta_data": meta_data.copy(),
+                "origin_len": origin_len,
+                "random_scale": self.random_scale,
+                "scale_range": self.scale_range,
+                "max_num_meta_cache_buffer": self.max_num_meta_cache_buffer,
+            }
+            random_scale_cache_identifier_raw = json.dumps(random_scale_cache_identifier_dict, sort_keys=True)
+            self.random_scale_cache_identifier = hashlib.md5(
+                random_scale_cache_identifier_raw.encode("ascii")).hexdigest()
+            random_scale_cache_file_name = f"fix_random_scale_{origin_len}objs_{self.max_num_meta_cache_buffer}buffer_range{str(self.scale_range[0]).replace('.','d')}-{str(self.scale_range[1]).replace('.','d')}_{self.random_scale_cache_identifier}.json"
+            pwd = os.getcwd()
+            cache_path = os.path.join(pwd, "assets/grasp_cache", random_scale_cache_file_name)
+
+            def _load_random_scale_cache():
+                with open(cache_path, 'r') as f:
+                    loaded_cache = json.load(f)
+                assert len(loaded_cache) == len(new_meta_data), "Cache random scale length does not match."
+                return loaded_cache
+
+            def _generate_random_scale_cache():
+                print(f"No dumped random scale found at {cache_path}, generating new random scale and dumping to file.")
+                generated_cache = []
+                for i in range(len(new_meta_data)):
+                    if i < origin_len:
+                        random_scale_x = 1.0
+                        random_scale_y = 1.0
+                        random_scale_z = 1.0
+                    else:
+                        random_scale_x = np.random.uniform(self.scale_range[0], self.scale_range[1])
+                        random_scale_y = np.random.uniform(self.scale_range[0], self.scale_range[1])
+                        random_scale_z = np.random.uniform(self.scale_range[0], self.scale_range[1])
+                    generated_cache.append({
+                        "usd_path": new_meta_data[i]["usd_path"],
+                        "scale": new_meta_data[i]["scale"],
+                        "random_scale_x": random_scale_x,
+                        "random_scale_y": random_scale_y,
+                        "random_scale_z": random_scale_z,
+                    })
+                os.makedirs(os.path.dirname(cache_path), exist_ok=True)
+                tmp_path = f"{cache_path}.tmp.{os.getpid()}"
+                with open(tmp_path, 'w') as f:
+                    json.dump(generated_cache, f)
+                os.replace(tmp_path, cache_path)
+                return generated_cache
+
+            cache_random_scale = None
+            if os.path.exists(cache_path):
+                print(f"Loading dumped random scale from {cache_path}")
+                try:
+                    cache_random_scale = _load_random_scale_cache()
+                except (json.JSONDecodeError, AssertionError) as exc:
+                    print(f"Invalid dumped random scale at {cache_path}; regenerating. Reason: {exc}")
+
+            if cache_random_scale is None:
+                import time
+                lock_path = f"{cache_path}.lock"
+                lock_fd = None
+                while lock_fd is None:
+                    try:
+                        lock_fd = os.open(lock_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+                    except FileExistsError:
+                        try:
+                            if time.time() - os.path.getmtime(lock_path) > 120.0:
+                                os.unlink(lock_path)
+                                continue
+                        except FileNotFoundError:
+                            continue
+                        time.sleep(0.2)
+                        if os.path.exists(cache_path):
+                            try:
+                                cache_random_scale = _load_random_scale_cache()
+                                break
+                            except (json.JSONDecodeError, AssertionError):
+                                pass
+                if lock_fd is not None:
+                    os.close(lock_fd)
+                    try:
+                        try:
+                            if os.path.exists(cache_path):
+                                cache_random_scale = _load_random_scale_cache()
+                        except (json.JSONDecodeError, AssertionError):
+                            pass
+                        if cache_random_scale is None:
+                            cache_random_scale = _generate_random_scale_cache()
+                    finally:
+                        if os.path.exists(lock_path):
+                            os.unlink(lock_path)
+            self.cache_random_scale = cache_random_scale.copy()
+        else:
+            self.random_scale_cache_identifier = None
+            self.cache_random_scale = None
+
+        for i, meta in enumerate(new_meta_data):
+            meta_i = meta.copy()
+            if self.random_mass:
+                if i < origin_len:
+                    density = 1000
+                else:
+                    density = np.random.uniform(self.density_range[0], self.density_range[1])
+                meta_i["random_density"] = density
+            if self.random_scale:
+                if self.use_dumped_grasp:
+                    assert cache_random_scale[i]["usd_path"] == meta_i["usd_path"], "Cache usd path does not match."
+                    assert cache_random_scale[i]["scale"] == meta_i["scale"], "Cache scale does not match."
+                    meta_i["random_scale_x"] = cache_random_scale[i]["random_scale_x"]
+                    meta_i["random_scale_y"] = cache_random_scale[i]["random_scale_y"]
+                    meta_i["random_scale_z"] = cache_random_scale[i]["random_scale_z"]
+                else:
+                    if i < origin_len:
+                        random_scale_x = 1.0
+                        random_scale_y = 1.0
+                        random_scale_z = 1.0
+                    else:
+                        random_scale_x = np.random.uniform(self.scale_range[0], self.scale_range[1])
+                        random_scale_y = np.random.uniform(self.scale_range[0], self.scale_range[1])
+                        random_scale_z = np.random.uniform(self.scale_range[0], self.scale_range[1])
+                    meta_i["random_scale_x"] = random_scale_x
+                    meta_i["random_scale_y"] = random_scale_y
+                    meta_i["random_scale_z"] = random_scale_z
+            return_meta_data.append(meta_i)
+        return return_meta_data
+
+    def _load_object(self):
+
+        # Set objects
+        pwd = os.getcwd()
+        object_file = os.environ.get("GOMP_OBJECT_FILE", self.object_file)
+        self.object_file = object_file
+        meta_path = object_file if os.path.isabs(object_file) else os.path.join(pwd, object_file)
+        with open(meta_path, 'r') as f:
+            meta_data = json.load(f)
+        assets_cfg = []
+
+        if self.random_mass or self.random_scale:
+            self.meta_data = self._mass_scale_dr(meta_data)
+        else:
+            self.random_scale_cache_identifier = None
+            self.cache_random_scale = None
+            self.meta_data = meta_data
+
+        for meta in self.meta_data:
+            usd_path = meta["usd_path"]
+            print("Load usd: ", usd_path)
+            if self.random_scale:
+                scale_origin = tuple(meta["scale"]) if meta["scale"] is not None else (1.0, 1.0, 1.0)
+                scale = tuple((scale_origin[0] * meta["random_scale_x"], scale_origin[1] * meta["random_scale_y"],
+                               scale_origin[2] * meta["random_scale_z"]))
+
+            else:
+                scale = tuple(meta["scale"]) if meta["scale"] is not None else (1.0, 1.0, 1.0)
+            rigid_props = RigidBodyPropertiesCfg(
+                rigid_body_enabled=True,
+                kinematic_enabled=False,
+                disable_gravity=False,
+                linear_damping=0.0,
+                angular_damping=0.05,
+                max_linear_velocity=1000.0,
+                max_angular_velocity=1000.0,
+                max_depenetration_velocity=3.0,
+                max_contact_impulse=float("inf"),
+                enable_gyroscopic_forces=True,
+                retain_accelerations=False,
+                solver_position_iteration_count=16,
+                solver_velocity_iteration_count=1,
+                sleep_threshold=0.005,
+                stabilization_threshold=0.001,
+            )
+            if self.random_mass:
+                mass_props = sim_utils.MassPropertiesCfg(density=meta["random_density"])
+            else:
+                mass_props = sim_utils.MassPropertiesCfg(density=1000)
+            assets_cfg.append(
+                UsdFileCfg(
+                    usd_path=usd_path,
+                    rigid_props=rigid_props,
+                    mass_props=mass_props,
+                    scale=scale,
+                ))
+
+        if self.debug or self.use_dumped_grasp:
+            random_choice = False
+        else:
+            random_choice = True
+
+        self.scene.object = RigidObjectCfg(
+            prim_path="/World/envs/env_.*/Object",
+            spawn=sim_utils.MultiAssetSpawnerCfg(
+                assets_cfg=assets_cfg,
+                collision_props=sim_utils.CollisionPropertiesCfg(collision_enabled=True),
+                random_choice=random_choice,
+                semantic_tags=[("class", "object")]),
+            init_state=RigidObjectCfg.InitialStateCfg(
+                # set default height to 0.2 to avoid initial bug, will compute new height in env init.
+                pos=(self.obj_begin_x, 0.0, self.obj_default_height),
+                rot=[1, 0, 0, 0]),
+        )
+
+    def __post_init__(self):
+        # post init of parent
+        super().__post_init__()
+
+        table_usd = os.environ.get("GOMP_TABLE_USD")
+        if table_usd:
+            self.scene.table = AssetBaseCfg(
+                prim_path="{ENV_REGEX_NS}/Table",
+                init_state=AssetBaseCfg.InitialStateCfg(pos=[0, 0, 0], rot=[1, 0, 0, 0]),
+                spawn=sim_utils.UsdFileCfg(
+                    usd_path=table_usd,
+                    rigid_props=sim_utils.RigidBodyPropertiesCfg(kinematic_enabled=True),
+                    collision_props=sim_utils.CollisionPropertiesCfg(),
+                ),
+            )
+            self.random_table_friction = False
+
+        if os.environ.get("GOMP_COMBINED_SCENE_USD"):
+            self.scene.table = None
+            self.random_table_friction = False
+
+        # load robot
+        assert self.use_robot in ["isaac_franka", "custom_franka"]
+        if self.use_robot == "isaac_franka":
+            self._load_robot()
+        elif self.use_robot == "custom_franka":
+            self._load_robot_custom()
+        else:
+            raise ValueError(f"Unknown robot type: {self.use_robot}")
+
+        # load object
+        self._load_object()
+
+
+@configclass
+class FrankaGOMPUnseenEnv(GOMPUnseenEnvCfg, FrankaGOMPEnv):
+
+    def __post_init__(self):
+        FrankaGOMPEnv.__post_init__(self)
+
+
+@configclass
+class FrankaGOMPActionCurriEnv(GOMPActionCurriEnvCfg, FrankaGOMPEnv):
+
+    def __post_init__(self):
+        FrankaGOMPEnv.__post_init__(self)
+
+
+@configclass
+class FrankaGOMPStuEnv(GOMPStuEnvCfg, FrankaGOMPEnv):
+
+    def __post_init__(self):
+        FrankaGOMPEnv.__post_init__(self)
+
+
+@configclass
+class FrankaGOMPStuUnseenEnv(GOMPStuUnseenEnvCfg, FrankaGOMPEnv):
+
+    def __post_init__(self):
+        FrankaGOMPEnv.__post_init__(self)

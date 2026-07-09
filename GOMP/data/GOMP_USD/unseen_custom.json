@@ -1,0 +1,11 @@
+[
+    {
+        "id": 0,
+        "usd_path": "/home/robo/robot/GOMP/test_GOMP/GOMP_Franka/assets/isaaclab_il_mesh_49/isaaclab_il_mesh_49_test.usd",
+        "scale": [
+            1.0,
+            1.0,
+            1.0
+        ]
+    }
+]

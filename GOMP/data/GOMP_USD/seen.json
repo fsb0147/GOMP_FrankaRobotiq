@@ -1,0 +1,596 @@
+[
+    {
+        "id": 0,
+        "usd_path": "data/GOMP_USD/ycb/002_master_chef_can.usd",
+        "scale": [
+            1.0,
+            1.0,
+            1.0
+        ]
+    },
+    {
+        "id": 1,
+        "usd_path": "data/GOMP_USD/ycb/003_cracker_box.usd",
+        "scale": [
+            1.0,
+            1.0,
+            1.0
+        ]
+    },
+    {
+        "id": 2,
+        "usd_path": "data/GOMP_USD/ycb/004_sugar_box.usd",
+        "scale": [
+            1.0,
+            1.0,
+            1.0
+        ]
+    },
+    {
+        "id": 3,
+        "usd_path": "data/GOMP_USD/ycb/005_tomato_soup_can.usd",
+        "scale": [
+            1.0,
+            1.0,
+            1.0
+        ]
+    },
+    {
+        "id": 4,
+        "usd_path": "data/GOMP_USD/ycb/006_mustard_bottle.usd",
+        "scale": [
+            1.0,
+            1.0,
+            1.0
+        ]
+    },
+    {
+        "id": 5,
+        "usd_path": "data/GOMP_USD/ycb/007_tuna_fish_can.usd",
+        "scale": [
+            1.0,
+            1.0,
+            1.0
+        ]
+    },
+    {
+        "id": 6,
+        "usd_path": "data/GOMP_USD/ycb/008_pudding_box.usd",
+        "scale": [
+            1.0,
+            1.0,
+            1.0
+        ]
+    },
+    {
+        "id": 7,
+        "usd_path": "data/GOMP_USD/ycb/009_gelatin_box.usd",
+        "scale": [
+            1.0,
+            1.0,
+            1.0
+        ]
+    },
+    {
+        "id": 8,
+        "usd_path": "data/GOMP_USD/ycb/010_potted_meat_can.usd",
+        "scale": [
+            1.0,
+            1.0,
+            1.0
+        ]
+    },
+    {
+        "id": 9,
+        "usd_path": "data/GOMP_USD/ycb/036_wood_block.usd",
+        "scale": [
+            1.0,
+            1.0,
+            1.0
+        ]
+    },
+    {
+        "id": 10,
+        "usd_path": "data/GOMP_USD/ycb/061_foam_brick.usd",
+        "scale": [
+            1.0,
+            1.0,
+            1.0
+        ]
+    },
+    {
+        "id": 11,
+        "usd_path": "data/GOMP_USD/GraspFactory/usd/00000051_666139e3bff64d4e8a6ce183_step_000_0004/00000051_666139e3bff64d4e8a6ce183_step_000_0004.usd",
+        "scale": [
+            0.002,
+            0.002,
+            0.002
+        ]
+    },
+    {
+        "id": 12,
+        "usd_path": "data/GOMP_USD/GraspFactory/usd/00000146_1d9ece3a9c8348a5a11e7153_step_000_0000/00000146_1d9ece3a9c8348a5a11e7153_step_000_0000.usd",
+        "scale": [
+            0.0006,
+            0.0006,
+            0.0006
+        ]
+    },
+    {
+        "id": 13,
+        "usd_path": "data/GOMP_USD/GraspFactory/usd/00000276_648a7c23a21f4e88bf25ffeb_step_004_0000/00000276_648a7c23a21f4e88bf25ffeb_step_004_0000.usd",
+        "scale": [
+            0.0015,
+            0.0015,
+            0.0015
+        ]
+    },
+    {
+        "id": 14,
+        "usd_path": "data/GOMP_USD/GraspFactory/usd/00001096_256ee7ec3a4b4972a8b87c8d_step_000_0006/00001096_256ee7ec3a4b4972a8b87c8d_step_000_0006.usd",
+        "scale": [
+            0.001,
+            0.001,
+            0.001
+        ]
+    },
+    {
+        "id": 15,
+        "usd_path": "data/GOMP_USD/GraspFactory/usd/00002697_57d0ed693e5f43db94b48a6c_step_006_0000/00002697_57d0ed693e5f43db94b48a6c_step_006_0000.usd",
+        "scale": [
+            0.003,
+            0.003,
+            0.003
+        ]
+    },
+    {
+        "id": 16,
+        "usd_path": "data/GOMP_USD/GraspFactory/usd/00004182_bc83f907c9794067b2016b2f_step_004_0000/00004182_bc83f907c9794067b2016b2f_step_004_0000.usd",
+        "scale": [
+            0.005,
+            0.005,
+            0.005
+        ]
+    },
+    {
+        "id": 17,
+        "usd_path": "data/GOMP_USD/GraspFactory/usd/00004228_b75d70544ce4433fa538f2a2_step_010_0005/00004228_b75d70544ce4433fa538f2a2_step_010_0005.usd",
+        "scale": [
+            0.003,
+            0.003,
+            0.003
+        ]
+    },
+    {
+        "id": 18,
+        "usd_path": "data/GOMP_USD/GraspFactory/usd/00004881_29ce3eb9259f4becb9a5e526_step_127_0000/00004881_29ce3eb9259f4becb9a5e526_step_127_0000.usd",
+        "scale": [
+            0.004,
+            0.004,
+            0.004
+        ]
+    },
+    {
+        "id": 19,
+        "usd_path": "data/GOMP_USD/GraspFactory/usd/00005180_e85b98fbe73143b9b7ce7b73_step_004_0000/00005180_e85b98fbe73143b9b7ce7b73_step_004_0000.usd",
+        "scale": [
+            0.003,
+            0.003,
+            0.003
+        ]
+    },
+    {
+        "id": 20,
+        "usd_path": "data/GOMP_USD/GraspFactory/usd/00005197_e85b98fbe73143b9b7ce7b73_step_021_0000/00005197_e85b98fbe73143b9b7ce7b73_step_021_0000.usd",
+        "scale": [
+            0.002,
+            0.002,
+            0.002
+        ]
+    },
+    {
+        "id": 21,
+        "usd_path": "data/GOMP_USD/GraspFactory/usd/00005298_47f4ef81ba564ed8b9db2712_step_000_0000/00005298_47f4ef81ba564ed8b9db2712_step_000_0000.usd",
+        "scale": [
+            0.002,
+            0.002,
+            0.002
+        ]
+    },
+    {
+        "id": 22,
+        "usd_path": "data/GOMP_USD/GraspFactory/usd/00005520_94a393ff9de04717b724996d_step_003_0004/00005520_94a393ff9de04717b724996d_step_003_0004.usd",
+        "scale": [
+            0.001,
+            0.001,
+            0.001
+        ]
+    },
+    {
+        "id": 23,
+        "usd_path": "data/GOMP_USD/GraspFactory/usd/00005684_25d21fdb9ebd400fa8db7390_step_000_0000/00005684_25d21fdb9ebd400fa8db7390_step_000_0000.usd",
+        "scale": [
+            0.002,
+            0.002,
+            0.002
+        ]
+    },
+    {
+        "id": 24,
+        "usd_path": "data/GOMP_USD/GraspFactory/usd/00005843_674ebadca6a64d00ae758445_step_028_0003/00005843_674ebadca6a64d00ae758445_step_028_0003.usd",
+        "scale": [
+            0.003,
+            0.003,
+            0.003
+        ]
+    },
+    {
+        "id": 25,
+        "usd_path": "data/GOMP_USD/GraspFactory/usd/00006272_28ab610e902540e1ab291884_step_000_0000/00006272_28ab610e902540e1ab291884_step_000_0000.usd",
+        "scale": [
+            0.003,
+            0.003,
+            0.003
+        ]
+    },
+    {
+        "id": 26,
+        "usd_path": "data/GOMP_USD/GraspFactory/usd/00007123_437d570e5ddd4cd2b0f1b487_step_004_0000/00007123_437d570e5ddd4cd2b0f1b487_step_004_0000.usd",
+        "scale": [
+            0.004,
+            0.004,
+            0.004
+        ]
+    },
+    {
+        "id": 27,
+        "usd_path": "data/GOMP_USD/GraspFactory/usd/00009265_4f81e6a923aa4f63a6fc5639_step_000_0000/00009265_4f81e6a923aa4f63a6fc5639_step_000_0000.usd",
+        "scale": [
+            0.001,
+            0.001,
+            0.001
+        ]
+    },
+    {
+        "id": 28,
+        "usd_path": "data/GOMP_USD/GraspFactory/usd/00009484_5129e7f9c2e943b7bc165055_step_001_0000/00009484_5129e7f9c2e943b7bc165055_step_001_0000.usd",
+        "scale": [
+            0.004,
+            0.004,
+            0.004
+        ]
+    },
+    {
+        "id": 29,
+        "usd_path": "data/GOMP_USD/GraspFactory/usd/00009618_079be0e106634093b0365a1d_step_000_0002/00009618_079be0e106634093b0365a1d_step_000_0002.usd",
+        "scale": [
+            0.0025,
+            0.0025,
+            0.0025
+        ]
+    },
+    {
+        "id": 30,
+        "usd_path": "data/GOMP_USD/GraspFactory/usd/00010361_ee79d08ccb5745aab6067efa_step_001_0000/00010361_ee79d08ccb5745aab6067efa_step_001_0000.usd",
+        "scale": [
+            0.001,
+            0.001,
+            0.001
+        ]
+    },
+    {
+        "id": 31,
+        "usd_path": "data/GOMP_USD/GraspFactory/usd/00010450_2b3b86cd72de4b749cc012b2_step_000_0001/00010450_2b3b86cd72de4b749cc012b2_step_000_0001.usd",
+        "scale": [
+            0.0015,
+            0.0015,
+            0.0015
+        ]
+    },
+    {
+        "id": 32,
+        "usd_path": "data/GOMP_USD/GraspFactory/usd/00010550_6d3f085336c745e28751f14a_step_000_0000/00010550_6d3f085336c745e28751f14a_step_000_0000.usd",
+        "scale": [
+            0.003,
+            0.003,
+            0.003
+        ]
+    },
+    {
+        "id": 33,
+        "usd_path": "data/GOMP_USD/GraspFactory/usd/00011492_547fd4f9ecd74f86ba27d0c7_step_008_0000/00011492_547fd4f9ecd74f86ba27d0c7_step_008_0000.usd",
+        "scale": [
+            0.001,
+            0.001,
+            0.001
+        ]
+    },
+    {
+        "id": 34,
+        "usd_path": "data/GOMP_USD/GraspFactory/usd/00012121_21ad9dc7d7b34480b1218d44_step_028_0013/00012121_21ad9dc7d7b34480b1218d44_step_028_0013.usd",
+        "scale": [
+            0.001,
+            0.001,
+            0.001
+        ]
+    },
+    {
+        "id": 35,
+        "usd_path": "data/GOMP_USD/GraspFactory/usd/00012625_ce10ab1d86904401b0a139ff_step_000_0004/00012625_ce10ab1d86904401b0a139ff_step_000_0004.usd",
+        "scale": [
+            0.002,
+            0.002,
+            0.002
+        ]
+    },
+    {
+        "id": 36,
+        "usd_path": "data/GOMP_USD/GraspFactory/usd/00012625_ce10ab1d86904401b0a139ff_step_000_0092/00012625_ce10ab1d86904401b0a139ff_step_000_0092.usd",
+        "scale": [
+            0.0015,
+            0.0015,
+            0.0015
+        ]
+    },
+    {
+        "id": 37,
+        "usd_path": "data/GOMP_USD/GraspFactory/usd/00012625_ce10ab1d86904401b0a139ff_step_000_0130/00012625_ce10ab1d86904401b0a139ff_step_000_0130.usd",
+        "scale": [
+            0.002,
+            0.002,
+            0.002
+        ]
+    },
+    {
+        "id": 38,
+        "usd_path": "data/GOMP_USD/GraspFactory/usd/00012671_edd913cd51e141478449a093_step_003_0000/00012671_edd913cd51e141478449a093_step_003_0000.usd",
+        "scale": [
+            0.005,
+            0.005,
+            0.005
+        ]
+    },
+    {
+        "id": 39,
+        "usd_path": "data/GOMP_USD/GraspFactory/usd/00012762_657fcc9566b04a21920a2023_step_000_0003/00012762_657fcc9566b04a21920a2023_step_000_0003.usd",
+        "scale": [
+            0.003,
+            0.003,
+            0.003
+        ]
+    },
+    {
+        "id": 40,
+        "usd_path": "data/GOMP_USD/GraspFactory/usd/00012944_5afae8729d6b41fe8f1ff1ca_step_001_0000/00012944_5afae8729d6b41fe8f1ff1ca_step_001_0000.usd",
+        "scale": [
+            0.0015,
+            0.0015,
+            0.0015
+        ]
+    },
+    {
+        "id": 41,
+        "usd_path": "data/GOMP_USD/GraspFactory/usd/00013155_27809c24232d48dfa3150f96_step_000_0000/00013155_27809c24232d48dfa3150f96_step_000_0000.usd",
+        "scale": [
+            0.004,
+            0.004,
+            0.004
+        ]
+    },
+    {
+        "id": 42,
+        "usd_path": "data/GOMP_USD/GraspFactory/usd/00013180_021b53800ec345a29293fe77_step_002_0006/00013180_021b53800ec345a29293fe77_step_002_0006.usd",
+        "scale": [
+            0.003,
+            0.003,
+            0.003
+        ]
+    },
+    {
+        "id": 43,
+        "usd_path": "data/GOMP_USD/GraspFactory/usd/00013726_18728b81c31649f686364b66_step_000_0001/00013726_18728b81c31649f686364b66_step_000_0001.usd",
+        "scale": [
+            0.005,
+            0.005,
+            0.005
+        ]
+    },
+    {
+        "id": 44,
+        "usd_path": "data/GOMP_USD/GraspFactory/usd/00013828_3d733f3513944a0fa6ddd203_step_000_0000/00013828_3d733f3513944a0fa6ddd203_step_000_0000.usd",
+        "scale": [
+            0.001,
+            0.001,
+            0.001
+        ]
+    },
+    {
+        "id": 45,
+        "usd_path": "data/GOMP_USD/GraspFactory/usd/00016088_162d5b0b28f6496bb5c386dd_step_008_0000/00016088_162d5b0b28f6496bb5c386dd_step_008_0000.usd",
+        "scale": [
+            0.005,
+            0.005,
+            0.005
+        ]
+    },
+    {
+        "id": 46,
+        "usd_path": "data/GOMP_USD/GraspFactory/usd/00016667_c67ae6caf22a4061a0f2e65c_step_000_0068/00016667_c67ae6caf22a4061a0f2e65c_step_000_0068.usd",
+        "scale": [
+            0.0015,
+            0.0015,
+            0.0015
+        ]
+    },
+    {
+        "id": 47,
+        "usd_path": "data/GOMP_USD/GraspFactory/usd/00017677_422c19dbc1154eccaacf28c3_step_005_0003/00017677_422c19dbc1154eccaacf28c3_step_005_0003.usd",
+        "scale": [
+            0.0025,
+            0.0025,
+            0.0025
+        ]
+    },
+    {
+        "id": 48,
+        "usd_path": "data/GOMP_USD/GraspFactory/usd/00017680_f0ea0b827ae34675a4162390_step_001_0001/00017680_f0ea0b827ae34675a4162390_step_001_0001.usd",
+        "scale": [
+            0.001,
+            0.001,
+            0.001
+        ]
+    },
+    {
+        "id": 49,
+        "usd_path": "data/GOMP_USD/GraspFactory/usd/00020063_64ab415398dc46bb87149990_step_000_0000/00020063_64ab415398dc46bb87149990_step_000_0000.usd",
+        "scale": [
+            0.001,
+            0.001,
+            0.001
+        ]
+    },
+    {
+        "id": 50,
+        "usd_path": "data/GOMP_USD/DGN/usd/core-bottle-b198ccb35182e73ffd2866d52d2e8042-0_120/core-bottle-b198ccb35182e73ffd2866d52d2e8042-0_120.usd",
+        "scale": [
+            1.0,
+            1.0,
+            1.0
+        ]
+    },
+    {
+        "id": 51,
+        "usd_path": "data/GOMP_USD/DGN/usd/core-bottle-e7714b3280fa7f925b2cc658332a8e03-0_100/core-bottle-e7714b3280fa7f925b2cc658332a8e03-0_100.usd",
+        "scale": [
+            1.0,
+            1.0,
+            1.0
+        ]
+    },
+    {
+        "id": 52,
+        "usd_path": "data/GOMP_USD/DGN/usd/core-camera-3019eea689e5d9c1fb045022c5d3b1e2-0_120/core-camera-3019eea689e5d9c1fb045022c5d3b1e2-0_120.usd",
+        "scale": [
+            1.0,
+            1.0,
+            1.0
+        ]
+    },
+    {
+        "id": 53,
+        "usd_path": "data/GOMP_USD/DGN/usd/core-camera-a4b0c73d0f12bc75533388d244d29c5c-0_100/core-camera-a4b0c73d0f12bc75533388d244d29c5c-0_100.usd",
+        "scale": [
+            1.0,
+            1.0,
+            1.0
+        ]
+    },
+    {
+        "id": 54,
+        "usd_path": "data/GOMP_USD/DGN/usd/core-camera-db663e3f7ee9869f5c351e299b24e355-0_080/core-camera-db663e3f7ee9869f5c351e299b24e355-0_080.usd",
+        "scale": [
+            1.0,
+            1.0,
+            1.0
+        ]
+    },
+    {
+        "id": 55,
+        "usd_path": "data/GOMP_USD/DGN/usd/core-can-540cb2a72840ec1130612f5c0ef21eb8-0_080/core-can-540cb2a72840ec1130612f5c0ef21eb8-0_080.usd",
+        "scale": [
+            1.0,
+            1.0,
+            1.0
+        ]
+    },
+    {
+        "id": 56,
+        "usd_path": "data/GOMP_USD/DGN/usd/core-bottle-dc005c019fbfb32c90071898148dca0e-0_150/core-bottle-dc005c019fbfb32c90071898148dca0e-0_150.usd",
+        "scale": [
+            1.0,
+            1.0,
+            1.0
+        ]
+    },
+    {
+        "id": 57,
+        "usd_path": "data/GOMP_USD/DGN/usd/core-jar-fed045d07c91bb2723901b5a0f119b35-0_080/core-jar-fed045d07c91bb2723901b5a0f119b35-0_080.usd",
+        "scale": [
+            1.0,
+            1.0,
+            1.0
+        ]
+    },
+    {
+        "id": 58,
+        "usd_path": "data/GOMP_USD/DGN/usd/mujoco-3D_Dollhouse_Sofa-0_080/mujoco-3D_Dollhouse_Sofa-0_080.usd",
+        "scale": [
+            1.0,
+            1.0,
+            1.0
+        ]
+    },
+    {
+        "id": 59,
+        "usd_path": "data/GOMP_USD/DGN/usd/sem-Thumbtack-58823e7be75befa9b2b6352649b85133-0_080/sem-Thumbtack-58823e7be75befa9b2b6352649b85133-0_080.usd",
+        "scale": [
+            1.0,
+            1.0,
+            1.0
+        ]
+    },
+    {
+        "id": 60,
+        "usd_path": "data/GOMP_USD/DGN/usd/sem-Flashlight-70cfc22ffe0e9835fc3223d52c1f21a9-0_150/sem-Flashlight-70cfc22ffe0e9835fc3223d52c1f21a9-0_150.usd",
+        "scale": [
+            1.0,
+            1.0,
+            1.0
+        ]
+    },
+    {
+        "id": 61,
+        "usd_path": "data/GOMP_USD/DGN/usd/sem-Bottle-f452c1053f88cd2fc21f7907838a35d1-0_100/sem-Bottle-f452c1053f88cd2fc21f7907838a35d1-0_100.usd",
+        "scale": [
+            1.0,
+            1.0,
+            1.0
+        ]
+    },
+    {
+        "id": 62,
+        "usd_path": "data/GOMP_USD/DGN/usd/sem-Candle-1be58678b919b12bc5fe7f65b41f3b19-0_120/sem-Candle-1be58678b919b12bc5fe7f65b41f3b19-0_120.usd",
+        "scale": [
+            1.0,
+            1.0,
+            1.0
+        ]
+    },
+    {
+        "id": 63,
+        "usd_path": "data/GOMP_USD/DGN/usd/sem-Truck-40597e0ca3a8eca9a1cba95c26616410-0_100/sem-Truck-40597e0ca3a8eca9a1cba95c26616410-0_100.usd",
+        "scale": [
+            1.0,
+            1.0,
+            1.0
+        ]
+    },
+    {
+        "id": 64,
+        "usd_path": "data/GOMP_USD/DGN/usd/core-camera-4cd861035c740db5a33f3afcb8763f26-0_120/core-camera-4cd861035c740db5a33f3afcb8763f26-0_120.usd",
+        "scale": [
+            1.0,
+            1.0,
+            1.0
+        ]
+    },
+    {
+        "id": 65,
+        "usd_path": "data/GOMP_USD/DGN/usd/sem-Vase-d3978e26d3e0d773b3ffb0c309689ebd-0_060/sem-Vase-d3978e26d3e0d773b3ffb0c309689ebd-0_060.usd",
+        "scale": [
+            1.0,
+            1.0,
+            1.0
+        ]
+    }
+]

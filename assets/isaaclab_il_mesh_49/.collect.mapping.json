@@ -1,0 +1,17 @@
+{
+    "version": "1.0",
+    "file_records": [
+        {
+            "source_url": "E:/OM/isaaclab/mesh_il/49/FBX/texture/BeverageBox_Diffuse.JPG",
+            "source_hash": "014b00a6441ae68cd695dbbab3cb746203f780c5",
+            "target_url": "./SubUSDs/textures/BeverageBox_Diffuse.JPG",
+            "target_hash": "014b00a6441ae68cd695dbbab3cb746203f780c5"
+        },
+        {
+            "source_url": "E:/OM/isaaclab/mesh_il/49/FBX/texture/BeverageBox_Normal.JPG",
+            "source_hash": "0e98a42d72adced62dd10f3be3a38538fff6dd60",
+            "target_url": "./SubUSDs/textures/BeverageBox_Normal.JPG",
+            "target_hash": "0e98a42d72adced62dd10f3be3a38538fff6dd60"
+        }
+    ]
+}
