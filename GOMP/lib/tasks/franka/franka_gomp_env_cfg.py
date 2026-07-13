@@ -223,7 +223,7 @@ class FrankaGOMPEnv(GOMPEnvCfg):
             )
             self.scene.robot = ROBOT_CFG
 
-            ee_offset_pos = _env_vec3("GOMP_EE_OFFSET_POS", [0.0, 0.0, 0.15])
+            ee_offset_pos = _env_vec3("GOMP_EE_OFFSET_POS", [0.0, 0.0, 0.14])
             ee_offset = OffsetCfg(pos=ee_offset_pos)
             ee_target_prim = os.environ.get("GOMP_EE_TARGET_PRIM", f"{robot_root}/panda_hand")
             if not ee_target_prim.startswith("/"):

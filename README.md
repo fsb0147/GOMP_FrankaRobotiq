@@ -37,7 +37,7 @@ unset GOMP_OBJECT_INIT_POS
 - Object USD: `/home/shubao/OM/Mesh/isaaclab_il/49/isaaclab_il_mesh_49/isaaclab_il_mesh_49_test.usd`
 - Table height used by GOMP: `0.0`
 - Robotiq closed target: `47 deg`
-- End-effector/TCP relative to `panda_hand`: `(0.0, 0.0, 0.15)`
+- End-effector/TCP relative to `panda_hand`: `(0.0, 0.0, 0.14)`
 
 The TCP is configured as a local offset from the rigid body `/franka/panda_hand`, not as a direct `tool_center` prim, because IsaacLab `FrameTransformer` requires rigid bodies.
 
