@@ -53,6 +53,14 @@ def _robotiq_closed_position_rad() -> float:
     return math.radians(closed_deg)
 
 
+def _uses_fixed_gripper(robot_usd: str) -> bool:
+    """Return whether the robot USD has a fixed, zero-DoF gripper."""
+    raw_value = os.environ.get("GOMP_FIXED_GRIPPER")
+    if raw_value is not None:
+        return raw_value.strip().lower() in {"1", "true", "yes", "on"}
+    return os.path.basename(robot_usd) == "gomp_franka_closed.usd"
+
+
 FRANKA_PANDA_CFG_CUSTOM = ArticulationCfg(
     spawn=sim_utils.UsdFileCfg(
         usd_path=os.path.join(os.getcwd(), "assets/franka_panda/franka_panda.usd"),
@@ -183,8 +191,22 @@ class FrankaGOMPEnv(GOMPEnvCfg):
         robot_usd = os.environ.get("GOMP_ROBOT_USD") or os.environ.get("GOMP_COMBINED_SCENE_USD")
         if robot_usd:
             # Spawn a custom USD that contains the Franka articulation.
-            robotiq_closed_pos = _robotiq_closed_position_rad()
-            robotiq_default_joints = [robotiq_closed_pos, 0.0, 0.0, 0.0, 0.0, 0.0]
+            fixed_gripper = _uses_fixed_gripper(robot_usd)
+            robotiq_joint_names = [
+                "finger_joint",
+                "right_outer_knuckle_joint",
+                "right_inner_finger_joint",
+                "right_inner_finger_knuckle_joint",
+                "left_inner_finger_joint",
+                "left_inner_finger_knuckle_joint",
+            ]
+            if fixed_gripper:
+                # This USD bakes the closed geometry at zero joint coordinates. Its six gripper
+                # joints remain in the articulation, but receive no policy action or closing command.
+                robotiq_default_joints = [0.0] * len(robotiq_joint_names)
+            else:
+                robotiq_closed_pos = _robotiq_closed_position_rad()
+                robotiq_default_joints = [robotiq_closed_pos, 0.0, 0.0, 0.0, 0.0, 0.0]
             self.robot_init_joints_box = [
                 list(self.robot_init_joints_box[0][:7]) + robotiq_default_joints,
                 list(self.robot_init_joints_box[1][:7]) + robotiq_default_joints,
@@ -209,18 +231,23 @@ class FrankaGOMPEnv(GOMPEnvCfg):
             ROBOT_CFG.articulation_root_prim_path = robot_root
             ROBOT_CFG.init_state.joint_pos.pop("panda_finger_joint.*", None)
             ROBOT_CFG.actuators.pop("panda_hand", None)
-            ROBOT_CFG.init_state.joint_pos["finger_joint"] = robotiq_closed_pos
-            ROBOT_CFG.init_state.joint_pos["right_outer_knuckle_joint"] = 0.00
-            ROBOT_CFG.init_state.joint_pos["right_inner_finger_joint"] = 0.00
-            ROBOT_CFG.init_state.joint_pos["right_inner_finger_knuckle_joint"] = 0.00
-            ROBOT_CFG.init_state.joint_pos["left_inner_finger_joint"] = 0.00
-            ROBOT_CFG.init_state.joint_pos["left_inner_finger_knuckle_joint"] = 0.00
-            ROBOT_CFG.actuators["robotiq_gripper"] = ImplicitActuatorCfg(
-                joint_names_expr=["finger_joint"],
-                effort_limit_sim=1000.0,
-                stiffness=10000.0,
-                damping=1000.0,
-            )
+            for joint_name, joint_pos in zip(robotiq_joint_names, robotiq_default_joints):
+                ROBOT_CFG.init_state.joint_pos[joint_name] = joint_pos
+            if fixed_gripper:
+                # Register all gripper joints while retaining the closed USD's authored gains
+                # and limits. There is deliberately no gripper action term.
+                ROBOT_CFG.actuators["fixed_robotiq_gripper"] = ImplicitActuatorCfg(
+                    joint_names_expr=robotiq_joint_names,
+                    stiffness=None,
+                    damping=None,
+                )
+            else:
+                ROBOT_CFG.actuators["robotiq_gripper"] = ImplicitActuatorCfg(
+                    joint_names_expr=["finger_joint"],
+                    effort_limit_sim=1000.0,
+                    stiffness=10000.0,
+                    damping=1000.0,
+                )
             self.scene.robot = ROBOT_CFG
 
             ee_offset_pos = _env_vec3("GOMP_EE_OFFSET_POS", [0.0, 0.0, 0.14])

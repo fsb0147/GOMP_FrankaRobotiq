@@ -38,21 +38,16 @@ export OMNI_DATA_DIR="$ROOT/.runtime_cache/omni_data"
 export OMNI_LOG_DIR="$ROOT/.runtime_cache/omni_logs"
 export TMPDIR="$RUN_TMP"
 export TERM="${TERM:-xterm}"
-# Default to the source-built-in Franka and table.
-# Callers can still override these externally when they want the custom USDs.
-if [[ -n "${GOMP_ROBOT_USD:-}" ]]; then
-  export GOMP_ROBOT_USD
-fi
-if [[ -n "${GOMP_ROBOT_ARTICULATION_ROOT:-}" ]]; then
-  export GOMP_ROBOT_ARTICULATION_ROOT
-fi
+# Default to the custom Franka with a rigidly closed, zero-DoF Robotiq gripper.
+# Callers can still override these externally.
+export GOMP_ROBOT_USD="${GOMP_ROBOT_USD:-/home/shubao/share/Franka/base/gomp_franka/gomp_franka_closed.usd}"
+export GOMP_ROBOT_ARTICULATION_ROOT="${GOMP_ROBOT_ARTICULATION_ROOT:-/franka}"
 if [[ -n "${GOMP_TABLE_USD:-}" ]]; then
   export GOMP_TABLE_USD
 fi
 if [[ -n "${GOMP_TABLE_HEIGHT:-}" ]]; then
   export GOMP_TABLE_HEIGHT
 fi
-export GOMP_ROBOTIQ_CLOSED_POS_DEG="${GOMP_ROBOTIQ_CLOSED_POS_DEG:-47.0}"
 export GOMP_ALLOW_GRASP_CACHE_FALLBACK="${GOMP_ALLOW_GRASP_CACHE_FALLBACK:-1}"
 export GOMP_FORCE_RECOMPUTE_GRASPS="${GOMP_FORCE_RECOMPUTE_GRASPS:-1}"
 
@@ -83,7 +78,7 @@ ARGS=(
   --task "${TASK:-Isaac-Franka-GOMP-Tea}"
   --num_envs "${NUM_ENVS:-$DEFAULT_NUM_ENVS}"
   --max_iterations "${MAX_ITERATIONS:-15000}"
-  --logger "${LOGGER:-wandb}"
+  --logger "${LOGGER:-tensorboard}"
   --log_project_name "${LOG_PROJECT_NAME:-GOMP}"
   --run_name "${RUN_NAME:-GOMP-Tea}"
   --nvdr_device "${NVDR_DEVICE:-cuda:0}"

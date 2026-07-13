@@ -29,6 +29,9 @@ export OMNI_DATA_DIR="$ROOT/.runtime_cache/omni_data"
 export OMNI_LOG_DIR="$ROOT/.runtime_cache/omni_logs"
 export TMPDIR="$RUN_TMP"
 
+export GOMP_ROBOT_USD="${GOMP_ROBOT_USD:-/home/shubao/share/Franka/base/gomp_franka/gomp_franka_closed.usd}"
+export GOMP_ROBOT_ARTICULATION_ROOT="${GOMP_ROBOT_ARTICULATION_ROOT:-/franka}"
+
 cd "$GOMP_DIR"
 
 ARGS=(
