@@ -53,6 +53,15 @@ def _robotiq_closed_position_rad() -> float:
     return math.radians(closed_deg)
 
 
+def _uses_fixed_gripper(robot_usd: str) -> bool:
+    """Return whether the custom USD has a rigid gripper and only seven arm DoFs."""
+    raw_value = os.environ.get("GOMP_FIXED_GRIPPER")
+    if raw_value is not None:
+        return raw_value.strip().lower() in {"1", "true", "yes", "on"}
+    normalized_path = os.path.normpath(robot_usd)
+    return normalized_path.endswith(os.path.join("franka_urdf2", "Franka", "Franka.usd"))
+
+
 FRANKA_PANDA_CFG_CUSTOM = ArticulationCfg(
     spawn=sim_utils.UsdFileCfg(
         usd_path=os.path.join(os.getcwd(), "assets/franka_panda/franka_panda.usd"),
@@ -183,12 +192,21 @@ class FrankaGOMPEnv(GOMPEnvCfg):
         robot_usd = os.environ.get("GOMP_ROBOT_USD") or os.environ.get("GOMP_COMBINED_SCENE_USD")
         if robot_usd:
             # Spawn a custom USD that contains the Franka articulation.
-            robotiq_closed_pos = _robotiq_closed_position_rad()
-            robotiq_default_joints = [robotiq_closed_pos, 0.0, 0.0, 0.0, 0.0, 0.0]
-            self.robot_init_joints_box = [
-                list(self.robot_init_joints_box[0][:7]) + robotiq_default_joints,
-                list(self.robot_init_joints_box[1][:7]) + robotiq_default_joints,
-            ]
+            fixed_gripper = _uses_fixed_gripper(robot_usd)
+            if fixed_gripper:
+                # This USD exposes only the seven arm DoFs. The hand is attached
+                # with a fixed joint and receives no actuator or policy command.
+                self.robot_init_joints_box = [
+                    list(self.robot_init_joints_box[0][:7]),
+                    list(self.robot_init_joints_box[1][:7]),
+                ]
+            else:
+                robotiq_closed_pos = _robotiq_closed_position_rad()
+                robotiq_default_joints = [robotiq_closed_pos, 0.0, 0.0, 0.0, 0.0, 0.0]
+                self.robot_init_joints_box = [
+                    list(self.robot_init_joints_box[0][:7]) + robotiq_default_joints,
+                    list(self.robot_init_joints_box[1][:7]) + robotiq_default_joints,
+                ]
             ROBOT_CFG = FRANKA_PANDA_HIGH_PD_CFG.replace(prim_path="{ENV_REGEX_NS}/Robot")
             ROBOT_CFG.spawn = sim_utils.UsdFileCfg(
                 usd_path=robot_usd,
@@ -203,29 +221,38 @@ class FrankaGOMPEnv(GOMPEnvCfg):
                     solver_velocity_iteration_count=0,
                 ),
             )
-            robot_root = os.environ.get("GOMP_ROBOT_ARTICULATION_ROOT", "/franka")
+            # Referencing the USD's default prim (/panda) onto /Robot folds that
+            # prim away. PhysX exposes the articulation at its root rigid body.
+            default_robot_root = "/panda_link0" if fixed_gripper else "/franka"
+            robot_root = os.environ.get("GOMP_ROBOT_ARTICULATION_ROOT", default_robot_root)
             if not robot_root.startswith("/"):
                 robot_root = f"/{robot_root}"
+            default_model_root = "" if fixed_gripper else robot_root
+            robot_model_root = os.environ.get("GOMP_ROBOT_MODEL_ROOT", default_model_root)
+            if robot_model_root and not robot_model_root.startswith("/"):
+                robot_model_root = f"/{robot_model_root}"
             ROBOT_CFG.articulation_root_prim_path = robot_root
             ROBOT_CFG.init_state.joint_pos.pop("panda_finger_joint.*", None)
             ROBOT_CFG.actuators.pop("panda_hand", None)
-            ROBOT_CFG.init_state.joint_pos["finger_joint"] = robotiq_closed_pos
-            ROBOT_CFG.init_state.joint_pos["right_outer_knuckle_joint"] = 0.00
-            ROBOT_CFG.init_state.joint_pos["right_inner_finger_joint"] = 0.00
-            ROBOT_CFG.init_state.joint_pos["right_inner_finger_knuckle_joint"] = 0.00
-            ROBOT_CFG.init_state.joint_pos["left_inner_finger_joint"] = 0.00
-            ROBOT_CFG.init_state.joint_pos["left_inner_finger_knuckle_joint"] = 0.00
-            ROBOT_CFG.actuators["robotiq_gripper"] = ImplicitActuatorCfg(
-                joint_names_expr=["finger_joint"],
-                effort_limit_sim=1000.0,
-                stiffness=10000.0,
-                damping=1000.0,
-            )
+            if not fixed_gripper:
+                ROBOT_CFG.init_state.joint_pos["finger_joint"] = robotiq_closed_pos
+                ROBOT_CFG.init_state.joint_pos["right_outer_knuckle_joint"] = 0.00
+                ROBOT_CFG.init_state.joint_pos["right_inner_finger_joint"] = 0.00
+                ROBOT_CFG.init_state.joint_pos["right_inner_finger_knuckle_joint"] = 0.00
+                ROBOT_CFG.init_state.joint_pos["left_inner_finger_joint"] = 0.00
+                ROBOT_CFG.init_state.joint_pos["left_inner_finger_knuckle_joint"] = 0.00
+                ROBOT_CFG.actuators["robotiq_gripper"] = ImplicitActuatorCfg(
+                    joint_names_expr=["finger_joint"],
+                    effort_limit_sim=1000.0,
+                    stiffness=10000.0,
+                    damping=1000.0,
+                )
             self.scene.robot = ROBOT_CFG
 
-            ee_offset_pos = _env_vec3("GOMP_EE_OFFSET_POS", [0.0, 0.0, 0.14])
+            default_ee_offset = [0.0, 0.0, 0.15] if fixed_gripper else [0.0, 0.0, 0.14]
+            ee_offset_pos = _env_vec3("GOMP_EE_OFFSET_POS", default_ee_offset)
             ee_offset = OffsetCfg(pos=ee_offset_pos)
-            ee_target_prim = os.environ.get("GOMP_EE_TARGET_PRIM", f"{robot_root}/panda_hand")
+            ee_target_prim = os.environ.get("GOMP_EE_TARGET_PRIM", f"{robot_model_root}/panda_hand")
             if not ee_target_prim.startswith("/"):
                 ee_target_prim = f"{robot_root}/{ee_target_prim}"
             ee_target_prim_path = f"{{ENV_REGEX_NS}}/Robot{ee_target_prim}"
@@ -250,7 +277,7 @@ class FrankaGOMPEnv(GOMPEnvCfg):
             marker_cfg.markers["frame"].scale = (0.1, 0.1, 0.1)
             marker_cfg.prim_path = "/Visuals/FrameTransformer"
             self.scene.ee_frame = FrameTransformerCfg(
-                prim_path=f"{{ENV_REGEX_NS}}/Robot{robot_root}/panda_link0",
+                prim_path=f"{{ENV_REGEX_NS}}/Robot{robot_model_root}/panda_link0",
                 debug_vis=self.ee_debug_vis,
                 visualizer_cfg=marker_cfg,
                 target_frames=[

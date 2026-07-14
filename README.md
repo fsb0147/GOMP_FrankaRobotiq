@@ -32,21 +32,22 @@ unset GOMP_OBJECT_INIT_POS
 
 ## Important current settings
 
-- Robot USD: `/home/shubao/share/Franka/base/gomp_franka.usd`
+- Robot USD: `franka_urdf2/Franka/Franka.usd`
+- Articulation root rigid body after USD reference composition: `/panda_link0`
 - Table USD: `/home/shubao/share/Franka/base/gomp_table_1.usd`
 - Object USD: `/home/shubao/OM/Mesh/isaaclab_il/49/isaaclab_il_mesh_49/isaaclab_il_mesh_49_test.usd`
 - Table height used by GOMP: `0.0`
-- Robotiq closed target: `47 deg`
-- End-effector/TCP relative to `panda_hand`: `(0.0, 0.0, 0.14)`
+- Gripper: rigidly attached with `panda_hand_joint` (no gripper action)
+- End-effector/TCP relative to `panda_hand`: `(0.0, 0.0, 0.15)`
 
-The TCP is configured as a local offset from the rigid body `/franka/panda_hand`, not as a direct `tool_center` prim, because IsaacLab `FrameTransformer` requires rigid bodies.
+The TCP is configured as a local offset from the rigid body `/panda_hand`, matching the model's `panda_tool` transform.
 
 ## Notes for sharing
 
-The launch script still uses the original absolute asset paths. If this folder is sent to another machine, either copy the assets back to the same absolute paths or override:
+The robot asset is stored under this repository. The table and object still use machine-local absolute paths; override them when moving the project to another machine:
 
 ```bash
-GOMP_ROBOT_USD=/path/to/gomp_franka.usd \
+GOMP_ROBOT_USD=/path/to/Franka.usd \
 GOMP_TABLE_USD=/path/to/gomp_table_1.usd \
 ./run_teacher_gui_split_49.sh
 ```

@@ -1,0 +1,7 @@
+newmtl robotiq_dark_gray
+Ka 0.03 0.03 0.03
+Kd 0.03 0.03 0.03
+Ks 0.01 0.01 0.01
+Ns 8.0
+d 1.0
+illum 2

@@ -28,6 +28,9 @@ export OMNI_CACHE_DIR="$ROOT/.runtime_cache/omni_cache"
 export OMNI_DATA_DIR="$ROOT/.runtime_cache/omni_data"
 export OMNI_LOG_DIR="$ROOT/.runtime_cache/omni_logs"
 export TMPDIR="$RUN_TMP"
+export GOMP_ROBOT_USD="${GOMP_ROBOT_USD:-$ROOT/franka_urdf2/Franka/Franka.usd}"
+export GOMP_ROBOT_ARTICULATION_ROOT="${GOMP_ROBOT_ARTICULATION_ROOT:-/panda_link0}"
+export GOMP_FIXED_GRIPPER="${GOMP_FIXED_GRIPPER:-1}"
 
 cd "$GOMP_DIR"
 
