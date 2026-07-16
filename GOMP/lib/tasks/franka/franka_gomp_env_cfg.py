@@ -184,7 +184,20 @@ class FrankaGOMPEnv(GOMPEnvCfg):
         if robot_usd:
             # Spawn a custom USD that contains the Franka articulation.
             robotiq_closed_pos = _robotiq_closed_position_rad()
-            robotiq_default_joints = [robotiq_closed_pos, 0.0, 0.0, 0.0, 0.0, 0.0]
+            robotiq_has_mimic = os.environ.get("GOMP_ROBOTIQ_HAS_MIMIC", "1").strip().lower() not in {
+                "0", "false", "no", "off",
+            }
+            # A no-mimic USD exposes only finger_joint. A mimic USD additionally
+            # exposes the five follower joints, which must start in a consistent pose.
+            robotiq_default_joints = [robotiq_closed_pos]
+            if robotiq_has_mimic:
+                robotiq_default_joints.extend([
+                    robotiq_closed_pos,   # right_outer_knuckle_joint, gearing=-1
+                    -robotiq_closed_pos,  # left_inner_finger_joint, gearing=+1
+                    robotiq_closed_pos,   # right_inner_finger_joint, gearing=-1
+                    -robotiq_closed_pos,  # right_inner_finger_knuckle_joint, gearing=+1
+                    -robotiq_closed_pos,  # left_inner_finger_knuckle_joint, gearing=+1
+                ])
             self.robot_init_joints_box = [
                 list(self.robot_init_joints_box[0][:7]) + robotiq_default_joints,
                 list(self.robot_init_joints_box[1][:7]) + robotiq_default_joints,
@@ -198,9 +211,9 @@ class FrankaGOMPEnv(GOMPEnvCfg):
                     max_depenetration_velocity=5.0,
                 ),
                 articulation_props=sim_utils.ArticulationRootPropertiesCfg(
-                    enabled_self_collisions=True,
-                    solver_position_iteration_count=8,
-                    solver_velocity_iteration_count=0,
+                    enabled_self_collisions=False,
+                    solver_position_iteration_count=16,
+                    solver_velocity_iteration_count=2,
                 ),
             )
             robot_root = os.environ.get("GOMP_ROBOT_ARTICULATION_ROOT", "/franka")
@@ -210,16 +223,17 @@ class FrankaGOMPEnv(GOMPEnvCfg):
             ROBOT_CFG.init_state.joint_pos.pop("panda_finger_joint.*", None)
             ROBOT_CFG.actuators.pop("panda_hand", None)
             ROBOT_CFG.init_state.joint_pos["finger_joint"] = robotiq_closed_pos
-            ROBOT_CFG.init_state.joint_pos["right_outer_knuckle_joint"] = 0.00
-            ROBOT_CFG.init_state.joint_pos["right_inner_finger_joint"] = 0.00
-            ROBOT_CFG.init_state.joint_pos["right_inner_finger_knuckle_joint"] = 0.00
-            ROBOT_CFG.init_state.joint_pos["left_inner_finger_joint"] = 0.00
-            ROBOT_CFG.init_state.joint_pos["left_inner_finger_knuckle_joint"] = 0.00
+            if robotiq_has_mimic:
+                ROBOT_CFG.init_state.joint_pos["right_outer_knuckle_joint"] = robotiq_closed_pos
+                ROBOT_CFG.init_state.joint_pos["right_inner_finger_joint"] = robotiq_closed_pos
+                ROBOT_CFG.init_state.joint_pos["right_inner_finger_knuckle_joint"] = -robotiq_closed_pos
+                ROBOT_CFG.init_state.joint_pos["left_inner_finger_joint"] = -robotiq_closed_pos
+                ROBOT_CFG.init_state.joint_pos["left_inner_finger_knuckle_joint"] = -robotiq_closed_pos
             ROBOT_CFG.actuators["robotiq_gripper"] = ImplicitActuatorCfg(
                 joint_names_expr=["finger_joint"],
-                effort_limit_sim=1000.0,
-                stiffness=10000.0,
-                damping=1000.0,
+                effort_limit_sim=float(os.environ.get("GOMP_ROBOTIQ_MAX_FORCE", "1000.0")),
+                stiffness=float(os.environ.get("GOMP_ROBOTIQ_STIFFNESS", "10000.0")),
+                damping=float(os.environ.get("GOMP_ROBOTIQ_DAMPING", "1000.0")),
             )
             self.scene.robot = ROBOT_CFG
 

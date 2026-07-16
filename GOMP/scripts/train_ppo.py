@@ -6,6 +6,8 @@
 """Launch Isaac Sim Simulator first."""
 
 import argparse
+import csv
+import math
 import os
 import sys
 from pathlib import Path
@@ -123,6 +125,264 @@ def dump_pickle(filename: str, data):
         pickle.dump(data, file)
 
 
+class MimicJointDataLogger(gym.Wrapper):
+    """Record the Robotiq master joint and its PhysX mimic joints during training."""
+
+    _MASTER_JOINT = "finger_joint"
+    _FOLLOWER_JOINTS = (
+        "right_outer_knuckle_joint",
+        "right_inner_finger_joint",
+        "right_inner_finger_knuckle_joint",
+        "left_inner_finger_joint",
+        "left_inner_finger_knuckle_joint",
+    )
+
+    def __init__(self, env: gym.Env, output_path: str, every: int = 10, env_id: int = 0):
+        super().__init__(env)
+        self._output_path = output_path
+        self._every = max(1, every)
+        self._env_id = env_id
+        self._step = 0
+        self._file = None
+        self._writer = None
+        self._joint_ids = None
+        self._mimic_cfg = None
+
+    def _initialize(self):
+        robot = self.env.unwrapped.scene["robot"]
+        names = (self._MASTER_JOINT,) + self._FOLLOWER_JOINTS
+        missing = [name for name in names if name not in robot.joint_names]
+        if missing:
+            raise RuntimeError(
+                "Cannot record Robotiq mimic joints; missing from articulation: " + ", ".join(missing)
+            )
+        if self._env_id < 0 or self._env_id >= robot.data.joint_pos.shape[0]:
+            raise ValueError(
+                f"GOMP_MIMIC_LOG_ENV_ID={self._env_id} is outside [0, {robot.data.joint_pos.shape[0] - 1}]"
+            )
+
+        self._joint_ids = {name: robot.joint_names.index(name) for name in names}
+        self._mimic_cfg = self._read_mimic_cfg()
+
+        output_dir = os.path.dirname(os.path.abspath(self._output_path))
+        os.makedirs(output_dir, exist_ok=True)
+        self._file = open(self._output_path, "w", newline="", encoding="utf-8")
+        fieldnames = [
+            "step",
+            "env_id",
+            "master_target_rad",
+            "master_position_error_rad",
+            "max_mimic_position_residual_rad",
+        ]
+        for name in names:
+            fieldnames.extend((f"{name}_pos_rad", f"{name}_vel_rad_s"))
+        for name in self._FOLLOWER_JOINTS:
+            fieldnames.extend((
+                f"{name}_gearing",
+                f"{name}_offset_usd_deg",
+                f"{name}_mimic_pos_residual_rad",
+                f"{name}_mimic_vel_residual_rad_s",
+            ))
+        self._writer = csv.DictWriter(self._file, fieldnames=fieldnames)
+        self._writer.writeheader()
+        self._file.flush()
+        print(f"[INFO] Recording Robotiq master/mimic joint data to: {self._output_path}", flush=True)
+        for name, cfg in self._mimic_cfg.items():
+            print(
+                f"[INFO] Mimic {name}: axis={cfg['axis']} reference={cfg['reference']} "
+                f"gearing={cfg['gearing']} offset={cfg['offset_deg']} deg",
+                flush=True,
+            )
+
+    def _read_mimic_cfg(self):
+        """Read composed PhysxMimicJointAPI properties from env_0's USD prims."""
+        stage = omni.usd.get_context().get_stage()
+        cfg = {}
+        for follower in self._FOLLOWER_JOINTS:
+            matching_prim = None
+            for prim in stage.Traverse():
+                path = str(prim.GetPath())
+                if prim.GetName() == follower and "/env_0/Robot/" in path:
+                    matching_prim = prim
+                    break
+            if matching_prim is None:
+                raise RuntimeError(f"Cannot find USD prim for mimic joint '{follower}' under env_0/Robot")
+
+            instances = [
+                schema.split(":", 1)[1]
+                for schema in matching_prim.GetAppliedSchemas()
+                if schema.startswith("PhysxMimicJointAPI:")
+            ]
+            if len(instances) != 1:
+                raise RuntimeError(
+                    f"Expected one PhysxMimicJointAPI on {matching_prim.GetPath()}, found {instances}"
+                )
+            axis = instances[0]
+            prefix = f"physxMimicJoint:{axis}"
+            gearing = matching_prim.GetAttribute(f"{prefix}:gearing").Get()
+            offset_deg = matching_prim.GetAttribute(f"{prefix}:offset").Get()
+            references = matching_prim.GetRelationship(f"{prefix}:referenceJoint").GetTargets()
+            cfg[follower] = {
+                "axis": axis,
+                "reference": str(references[0]) if references else "",
+                "gearing": float(gearing),
+                "offset_deg": float(offset_deg),
+            }
+        return cfg
+
+    def _record(self):
+        if self._writer is None:
+            self._initialize()
+
+        robot = self.env.unwrapped.scene["robot"]
+        pos = robot.data.joint_pos[self._env_id]
+        vel = robot.data.joint_vel[self._env_id]
+        target = getattr(robot.data, "joint_pos_target", None)
+        master_id = self._joint_ids[self._MASTER_JOINT]
+        master_pos = float(pos[master_id].item())
+        master_vel = float(vel[master_id].item())
+        master_target = float(target[self._env_id, master_id].item()) if target is not None else math.nan
+        row = {
+            "step": self._step,
+            "env_id": self._env_id,
+            "master_target_rad": master_target,
+            "master_position_error_rad": master_target - master_pos,
+        }
+
+        for name, joint_id in self._joint_ids.items():
+            row[f"{name}_pos_rad"] = float(pos[joint_id].item())
+            row[f"{name}_vel_rad_s"] = float(vel[joint_id].item())
+
+        max_pos_residual = 0.0
+        for name in self._FOLLOWER_JOINTS:
+            cfg = self._mimic_cfg[name]
+            joint_id = self._joint_ids[name]
+            gearing = cfg["gearing"]
+            offset_rad = math.radians(cfg["offset_deg"])
+            pos_residual = float(pos[joint_id].item()) + gearing * master_pos + offset_rad
+            vel_residual = float(vel[joint_id].item()) + gearing * master_vel
+            row[f"{name}_gearing"] = gearing
+            row[f"{name}_offset_usd_deg"] = cfg["offset_deg"]
+            row[f"{name}_mimic_pos_residual_rad"] = pos_residual
+            row[f"{name}_mimic_vel_residual_rad_s"] = vel_residual
+            max_pos_residual = max(max_pos_residual, abs(pos_residual))
+        row["max_mimic_position_residual_rad"] = max_pos_residual
+
+        self._writer.writerow(row)
+        self._file.flush()
+        print(
+            f"[MIMIC_JOINTS] step={self._step} env={self._env_id} "
+            f"finger_pos={master_pos:+.6f} finger_target={row['master_target_rad']:+.6f} "
+            f"max_pos_residual={max_pos_residual:.3e}",
+            flush=True,
+        )
+
+    def step(self, action):
+        result = self.env.step(action)
+        if self._step % self._every == 0:
+            self._record()
+        self._step += 1
+        return result
+
+    def close(self):
+        if self._file is not None:
+            self._file.close()
+            self._file = None
+        return self.env.close()
+
+
+class JointStateDataLogger(gym.Wrapper):
+    """Record all articulation joint states for one environment to a CSV file."""
+
+    def __init__(self, env: gym.Env, output_path: str, every: int = 10, env_id: int = 0):
+        super().__init__(env)
+        self._output_path = output_path
+        self._every = max(1, every)
+        self._env_id = env_id
+        self._step = 0
+        self._file = None
+        self._writer = None
+        self._joint_names = None
+
+    def _initialize(self):
+        robot = self.env.unwrapped.scene["robot"]
+        if self._env_id < 0 or self._env_id >= robot.data.joint_pos.shape[0]:
+            raise ValueError(
+                f"GOMP_JOINT_LOG_ENV_ID={self._env_id} is outside [0, {robot.data.joint_pos.shape[0] - 1}]"
+            )
+
+        self._joint_names = tuple(robot.joint_names)
+        output_dir = os.path.dirname(os.path.abspath(self._output_path))
+        os.makedirs(output_dir, exist_ok=True)
+        self._file = open(self._output_path, "w", newline="", encoding="utf-8")
+        fieldnames = ["step", "env_id"]
+        for name in self._joint_names:
+            fieldnames.extend(
+                (
+                    f"{name}_pos_rad",
+                    f"{name}_vel_rad_s",
+                    f"{name}_applied_torque_nm",
+                    f"{name}_mechanical_power_w",
+                    f"{name}_target_pos_rad",
+                    f"{name}_position_error_rad",
+                )
+            )
+        self._writer = csv.DictWriter(self._file, fieldnames=fieldnames)
+        self._writer.writeheader()
+        self._file.flush()
+        print(
+            f"[INFO] Recording {len(self._joint_names)} robot joints for env {self._env_id} to: {self._output_path}",
+            flush=True,
+        )
+        print(f"[INFO] Joint order: {', '.join(self._joint_names)}", flush=True)
+
+    def _record(self):
+        if self._writer is None:
+            self._initialize()
+
+        robot = self.env.unwrapped.scene["robot"]
+        pos = robot.data.joint_pos[self._env_id]
+        vel = robot.data.joint_vel[self._env_id]
+        torque = robot.data.applied_torque[self._env_id]
+        target = getattr(robot.data, "joint_pos_target", None)
+        row = {"step": self._step, "env_id": self._env_id}
+        max_abs_velocity = 0.0
+        max_abs_torque = 0.0
+        for joint_id, name in enumerate(self._joint_names):
+            joint_pos = float(pos[joint_id].item())
+            joint_vel = float(vel[joint_id].item())
+            joint_torque = float(torque[joint_id].item())
+            joint_target = float(target[self._env_id, joint_id].item()) if target is not None else math.nan
+            row[f"{name}_pos_rad"] = joint_pos
+            row[f"{name}_vel_rad_s"] = joint_vel
+            row[f"{name}_applied_torque_nm"] = joint_torque
+            row[f"{name}_mechanical_power_w"] = joint_torque * joint_vel
+            row[f"{name}_target_pos_rad"] = joint_target
+            row[f"{name}_position_error_rad"] = joint_target - joint_pos
+            max_abs_velocity = max(max_abs_velocity, abs(joint_vel))
+            max_abs_torque = max(max_abs_torque, abs(joint_torque))
+        self._writer.writerow(row)
+        self._file.flush()
+        print(
+            f"[JOINT_STATES] step={self._step} env={self._env_id} "
+            f"max_abs_vel={max_abs_velocity:.4f} rad/s max_abs_torque={max_abs_torque:.4f} Nm",
+            flush=True,
+        )
+
+    def step(self, action):
+        result = self.env.step(action)
+        if self._step % self._every == 0:
+            self._record()
+        self._step += 1
+        return result
+
+    def close(self):
+        if self._file is not None:
+            self._file.close()
+            self._file = None
+        return self.env.close()
+
+
 @hydra_task_config(args_cli.task, args_cli.agent)
 def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agent_cfg: RslRlOnPolicyRunnerCfg):
     """Train with RSL-RL agent."""
@@ -193,6 +453,37 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
         print("[INFO] Recording videos during training.")
         print_dict(video_kwargs, nesting=4)
         env = gym.wrappers.RecordVideo(env, **video_kwargs)
+
+    if os.environ.get("GOMP_LOG_MIMIC_JOINTS", "0") == "1":
+        rank = int(os.environ.get("RANK", "0"))
+        # In distributed runs, record only rank 0 unless explicitly requested.
+        log_all_ranks = os.environ.get("GOMP_MIMIC_LOG_ALL_RANKS", "0") == "1"
+        if rank == 0 or log_all_ranks:
+            output_path = os.environ.get(
+                "GOMP_MIMIC_LOG_PATH",
+                os.path.join(log_dir, f"robotiq_mimic_joints_rank{rank}.csv"),
+            )
+            env = MimicJointDataLogger(
+                env,
+                output_path=output_path,
+                every=int(os.environ.get("GOMP_MIMIC_LOG_EVERY", "10")),
+                env_id=int(os.environ.get("GOMP_MIMIC_LOG_ENV_ID", "0")),
+            )
+
+    if os.environ.get("GOMP_LOG_JOINT_STATES", "0") == "1":
+        rank = int(os.environ.get("RANK", "0"))
+        log_all_ranks = os.environ.get("GOMP_JOINT_LOG_ALL_RANKS", "0") == "1"
+        if rank == 0 or log_all_ranks:
+            output_path = os.environ.get(
+                "GOMP_JOINT_LOG_PATH",
+                os.path.join(log_dir, f"robot_joint_states_rank{rank}.csv"),
+            )
+            env = JointStateDataLogger(
+                env,
+                output_path=output_path,
+                every=int(os.environ.get("GOMP_JOINT_LOG_EVERY", "10")),
+                env_id=int(os.environ.get("GOMP_JOINT_LOG_ENV_ID", "0")),
+            )
 
     # wrap around environment for rsl-rl
     env = RslRlVecEnvWrapper(env, clip_actions=agent_cfg.clip_actions)

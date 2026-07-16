@@ -41,6 +41,15 @@ unset GOMP_OBJECT_INIT_POS
 
 The TCP is configured as a local offset from the rigid body `/franka/panda_hand`, not as a direct `tool_center` prim, because IsaacLab `FrameTransformer` requires rigid bodies.
 
+## Teacher training defaults on `robotiq_changeds`
+
+- Robot USD: `/home/shubao/share/Franka/base/gomp_franka_robotiq_Damping500Stiffness5000MaxForce30TargetPosition46.usd`
+- Robotiq drive: target `46 deg`, stiffness `5000`, damping `500`, max force `30`
+- TCP offset from `panda_hand`: `(0.0, 0.0, 0.15)`
+- Object metadata: original `data/GOMP_USD/seen.json`
+- Table: original `data/GOMP_USD/Isaac/thor_table_rigid.usd`
+- Logger: TensorBoard
+
 ## Notes for sharing
 
 The launch script still uses the original absolute asset paths. If this folder is sent to another machine, either copy the assets back to the same absolute paths or override:

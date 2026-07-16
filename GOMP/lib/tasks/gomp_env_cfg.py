@@ -161,7 +161,10 @@ class RewardsAutoCfg():
     energy_penalty = RewTerm(
         func=mdp.energy_penalty,
         params={
-            "robot_cfg": SceneEntityCfg("robot"),
+            "robot_cfg": SceneEntityCfg(
+                "robot",
+                joint_names=["panda_joint[1-7]"],
+            ),
         },
         weight=-1e-4,
     )

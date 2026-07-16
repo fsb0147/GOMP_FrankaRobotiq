@@ -445,8 +445,11 @@ def energy_penalty(
 ) -> torch.Tensor:
     """Penalize the agent based on the energy."""
     robot: Articulation = env.scene[robot_cfg.name]
-    torque = robot.data.applied_torque  # (num_envs, num_joints)
-    joint_vel = robot.data.joint_vel  # (num_envs, num_joints)
-    power = torch.abs(torque * joint_vel)  # (num_envs, num_joints)
+    # Only penalize joints selected by SceneEntityCfg. The Franka task selects
+    # panda_joint1 through panda_joint7, excluding the non-policy Robotiq joints.
+    joint_ids = robot_cfg.joint_ids
+    torque = robot.data.applied_torque[:, joint_ids]
+    joint_vel = robot.data.joint_vel[:, joint_ids]
+    power = torch.abs(torque * joint_vel)
     energy = torch.sum(power, dim=1)  # (num_envs,)
     return energy
