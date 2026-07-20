@@ -4,8 +4,7 @@ This backup captures the current working demo state for the custom Franka/Roboti
 
 ## What is included
 
-- `run_teacher_gui_split_49.sh`: GUI launch script for the working demo.
-- `run_teacher_demo.sh`: base launch wrapper.
+- `run_teacher_inference.sh`: standalone GUI/headless inference launcher.
 - `GOMP/lib/tasks/franka/franka_gomp_env_cfg.py`: custom Franka/table/Robotiq/TCP configuration.
 - `GOMP/lib/tasks/gomp_rl_env.py`: object init and grasp-cache related changes.
 - `GOMP/lib/tasks/gomp_env_cfg.py`: task/table/object config.
@@ -27,7 +26,7 @@ cd /home/shubao/isaaclab510/IsaacLab/test_GOMP
 unset GOMP_EE_OFFSET_POS
 unset GOMP_EE_FRAME_OFFSET_POS
 unset GOMP_OBJECT_INIT_POS
-./run_teacher_gui_split_49.sh
+./run_teacher_inference.sh
 ```
 
 ## Important current settings
@@ -57,7 +56,7 @@ The launch script still uses the original absolute asset paths. If this folder i
 ```bash
 GOMP_ROBOT_USD=/path/to/gomp_franka.usd \
 GOMP_TABLE_USD=/path/to/gomp_table_1.usd \
-./run_teacher_gui_split_49.sh
+./run_teacher_inference.sh
 ```
 
 For object 49, update `GOMP/data/GOMP_USD/unseen.json` if its path changes.

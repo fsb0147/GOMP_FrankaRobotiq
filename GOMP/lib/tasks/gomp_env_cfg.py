@@ -335,8 +335,8 @@ class GOMPEnvCfg(ManagerBasedRLEnvCfg):
     max_ori: float = 0.1
     num_grasps_per_object: int = 10
     robot_init_joints_box: List[List[float]] = [
-        [-0.3, -0.4636, -0.2, -2.7432, -0.3335, 1.5269, -torch.pi / 2, 0.0, 0.0],
-        [0.3, 0.5432, 0.2, -1.5237, 0.3335, 2.5744, torch.pi / 2, 0.0, 0.0],
+        [-0.3, -torch.pi / 6, -0.2, -2.7432, -0.3335, 1.5269, -torch.pi / 2, 0.0, 0.0],
+        [0.3, -torch.pi / 12, 0.2, -1.5237, 0.3335, 2.5744, torch.pi / 2, 0.0, 0.0],
     ]
     obj_operate_range: List[List[float]] = [[0.4, -0.25], [0.6, 0.25]]
     obj_default_height: float = 0.2  # default height to init object above table before computing z axis

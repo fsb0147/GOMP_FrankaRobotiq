@@ -97,6 +97,9 @@ from isaaclab.envs import (
 from isaaclab.utils.assets import retrieve_file_path
 from isaaclab.utils.dict import print_dict
 from isaaclab.utils.pretrained_checkpoint import get_published_pretrained_checkpoint
+import isaaclab.utils.math as math_utils
+from isaaclab.markers import VisualizationMarkers
+from isaaclab.markers.config import FRAME_MARKER_CFG
 
 from isaaclab_rl.rsl_rl import RslRlBaseRunnerCfg, RslRlVecEnvWrapper, export_policy_as_jit, export_policy_as_onnx
 
@@ -305,12 +308,37 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
     obs, _ = env.reset()
     if should_reset_hidden_state:
         policy_nn.reset()
+
+    # Visualize the task's target grasp/TCP pose. ``target_grasp`` is stored in
+    # each environment's local frame, so translate it by the cloned environment
+    # origin before drawing the marker in the global stage.
+    target_pose_visualizer = None
+    if os.environ.get("GOMP_VISUALIZE_TARGET_POSE", "0") == "1":
+        marker_scale = float(os.environ.get("GOMP_TARGET_MARKER_SCALE", "0.12"))
+        target_marker_cfg = FRAME_MARKER_CFG.replace(prim_path="/Visuals/GOMPTargetPose")
+        target_marker_cfg.markers["frame"].scale = (marker_scale, marker_scale, marker_scale)
+        target_pose_visualizer = VisualizationMarkers(target_marker_cfg)
+        print(
+            f"[INFO] Visualizing target grasp poses as XYZ axes (scale={marker_scale:.3f} m).",
+            flush=True,
+        )
+
+    def update_target_pose_visualizer():
+        if target_pose_visualizer is None:
+            return
+        task_env = env.unwrapped
+        target_grasp = task_env.target_grasp
+        target_pos_w = target_grasp[:, :3, 3] + task_env.scene.env_origins
+        target_quat_w = math_utils.quat_from_matrix(target_grasp[:, :3, :3])
+        target_pose_visualizer.visualize(translations=target_pos_w, orientations=target_quat_w)
+
+    update_target_pose_visualizer()
     timestep = 0
     debug_actions = os.environ.get("GOMP_DEBUG_ACTIONS", "0") == "1"
     debug_every = max(1, int(os.environ.get("GOMP_DEBUG_EVERY", "100")))
     debug_step = 0
     debug_initial_joint_pos = None
-    test_time = 5
+    test_time = 50
     sucess_buffer = torch.zeros(env.num_envs, dtype=torch.long, device=env.device)
     total_buffer = torch.zeros(env.num_envs, dtype=torch.long, device=env.device)
     success_time_buffer = torch.zeros((env.num_envs, test_time), dtype=torch.float32, device=env.device)
@@ -357,6 +385,7 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
                 if torch.any(start_mask):
                     episode_start_d_buffer[start_mask] = d_pre_step[start_mask]
                 obs, _, dones, extras = env.step(actions)
+                update_target_pose_visualizer()
                 if should_reset_hidden_state:
                     policy_nn.reset(dones.bool().view(-1))
                 # print(extras["log"]["Episode_Termination/object_manip_success"])
