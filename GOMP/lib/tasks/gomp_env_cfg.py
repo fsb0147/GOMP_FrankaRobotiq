@@ -258,6 +258,7 @@ class EventAutoCfg():
                 # "pitch": (-math.pi, math.pi),
                 "yaw": (-math.pi, math.pi),
             },
+            "roll_choices": (math.pi / 2, math.pi),
             "velocity_range": {},
             "asset_cfg": SceneEntityCfg("object", body_names="Object"),
         },

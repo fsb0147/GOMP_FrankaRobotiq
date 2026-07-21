@@ -1,15 +1,5 @@
 [
     {
-        "id": 0,
-        "usd_path": "/home/shubao/OM/Mesh/isaaclab_il/2/isaaclab_il_mesh_2/gomp_isaaclab_il_mesh_2.usd",
-        "scale": [
-            1.0,
-            1.0,
-            1.0
-        ],
-        "source_usd_path": "/home/shubao/OM/Mesh/isaaclab_il/2/isaaclab_il_mesh_2/gomp_isaaclab_il_mesh_2.usd"
-    },
-    {
         "id": 1,
         "usd_path": "/home/shubao/OM/Mesh/isaaclab_il/5/isaaclab_il_mesh_5/gomp_isaaclab_il_mesh_5.usd",
         "scale": [

@@ -16,6 +16,11 @@ GOMP/logs/
 GOMP/outputs/
 GOMP/wandb/
 GOMP/debug/
+GOMP/exports/
+
+# Local validation captures and plots
+/robotiq_*.csv
+/robotiq_*.png
 
 # Generated grasp caches and model/checkpoint binaries
 GOMP/assets/grasp_cache/

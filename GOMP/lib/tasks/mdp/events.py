@@ -172,6 +172,7 @@ def reset_object_init_pose(
         pose_range: dict[str, tuple[float, float]],
         velocity_range: dict[str, tuple[float, float]],
         asset_cfg: SceneEntityCfg = SceneEntityCfg("object"),
+        roll_choices: tuple[float, ...] | None = None,
 ):
     """Reset the asset root state to a random position and velocity uniformly within the given ranges.
 
@@ -196,10 +197,23 @@ def reset_object_init_pose(
     range_list = [pose_range.get(key, (0.0, 0.0)) for key in ["x", "y", "z", "roll", "pitch", "yaw"]]
     ranges = torch.tensor(range_list, device=asset.device)
     rand_samples = math_utils.sample_uniform(ranges[:, 0], ranges[:, 1], (len(env_ids), 6), device=asset.device)
+    if roll_choices:
+        roll_values = torch.tensor(roll_choices, dtype=rand_samples.dtype, device=asset.device)
+        roll_indices = torch.randint(roll_values.numel(), (len(env_ids),), device=asset.device)
+        rand_samples[:, 3] = roll_values[roll_indices]
 
     positions = root_states[:, 0:3] + env.scene.env_origins[env_ids] + rand_samples[:, 0:3]
     orientations_delta = math_utils.quat_from_euler_xyz(rand_samples[:, 3], rand_samples[:, 4], rand_samples[:, 5])
     orientations = math_utils.quat_mul(root_states[:, 3:7], orientations_delta)
+    if roll_choices:
+        # A 90-degree roll changes the object's vertical extent. Recompute the
+        # root Z from the rotated local bounding-box corners so the object's
+        # lowest point remains on the configured table surface.
+        object_bbox = env.obj_bbox[env_ids]
+        bbox_quat = orientations.unsqueeze(1).expand(-1, object_bbox.shape[1], -1)
+        rotated_bbox = math_utils.quat_apply(bbox_quat, object_bbox)
+        rotated_min_z = rotated_bbox[:, :, 2].min(dim=1).values
+        positions[:, 2] = env.scene.env_origins[env_ids, 2] + env.table_height - rotated_min_z
     # velocities
     range_list = [velocity_range.get(key, (0.0, 0.0)) for key in ["x", "y", "z", "roll", "pitch", "yaw"]]
     ranges = torch.tensor(range_list, device=asset.device)

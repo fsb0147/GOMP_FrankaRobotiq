@@ -97,10 +97,6 @@ from isaaclab.envs import (
 from isaaclab.utils.assets import retrieve_file_path
 from isaaclab.utils.dict import print_dict
 from isaaclab.utils.pretrained_checkpoint import get_published_pretrained_checkpoint
-import isaaclab.utils.math as math_utils
-from isaaclab.markers import VisualizationMarkers
-from isaaclab.markers.config import FRAME_MARKER_CFG
-
 from isaaclab_rl.rsl_rl import RslRlBaseRunnerCfg, RslRlVecEnvWrapper, export_policy_as_jit, export_policy_as_onnx
 
 from lib import tasks
@@ -309,33 +305,10 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
     if should_reset_hidden_state:
         policy_nn.reset()
 
-    # Visualize the task's target grasp/TCP pose. ``target_grasp`` is stored in
-    # each environment's local frame, so translate it by the cloned environment
-    # origin before drawing the marker in the global stage.
-    target_pose_visualizer = None
-    if os.environ.get("GOMP_VISUALIZE_TARGET_POSE", "0") == "1":
-        marker_scale = float(os.environ.get("GOMP_TARGET_MARKER_SCALE", "0.12"))
-        target_marker_cfg = FRAME_MARKER_CFG.replace(prim_path="/Visuals/GOMPTargetPose")
-        target_marker_cfg.markers["frame"].scale = (marker_scale, marker_scale, marker_scale)
-        target_pose_visualizer = VisualizationMarkers(target_marker_cfg)
-        print(
-            f"[INFO] Visualizing target grasp poses as XYZ axes (scale={marker_scale:.3f} m).",
-            flush=True,
-        )
-
-    def update_target_pose_visualizer():
-        if target_pose_visualizer is None:
-            return
-        task_env = env.unwrapped
-        target_grasp = task_env.target_grasp
-        target_pos_w = target_grasp[:, :3, 3] + task_env.scene.env_origins
-        target_quat_w = math_utils.quat_from_matrix(target_grasp[:, :3, :3])
-        target_pose_visualizer.visualize(translations=target_pos_w, orientations=target_quat_w)
-
-    update_target_pose_visualizer()
     timestep = 0
     debug_actions = os.environ.get("GOMP_DEBUG_ACTIONS", "0") == "1"
     debug_every = max(1, int(os.environ.get("GOMP_DEBUG_EVERY", "100")))
+    print_episode_results = os.environ.get("GOMP_PRINT_EPISODE_RESULTS", "1") == "1"
     debug_step = 0
     debug_initial_joint_pos = None
     test_time = 50
@@ -385,19 +358,40 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
                 if torch.any(start_mask):
                     episode_start_d_buffer[start_mask] = d_pre_step[start_mask]
                 obs, _, dones, extras = env.step(actions)
-                update_target_pose_visualizer()
                 if should_reset_hidden_state:
                     policy_nn.reset(dones.bool().view(-1))
                 # print(extras["log"]["Episode_Termination/object_manip_success"])
                 count_mask = total_buffer < test_time
                 episode_step_buffer[count_mask] += 1
                 done_mask = count_mask & dones.bool()
-                success_env = env.unwrapped.success_env.bool()
+                termination_manager = env.unwrapped.termination_manager
+                term_dones = {
+                    name: termination_manager.get_term(name).bool()
+                    for name in termination_manager.active_terms
+                }
+                success_env = term_dones.get("object_manip_success", env.unwrapped.success_env.bool())
                 success_done_mask = done_mask & success_env
                 if torch.any(done_mask):
                     done_slots = total_buffer[done_mask]
                     final_d_buffer[done_mask, done_slots] = d_pre_step[done_mask]
                     delta_d_buffer[done_mask, done_slots] = (episode_start_d_buffer[done_mask] - d_pre_step[done_mask])
+                    if print_episode_results:
+                        for env_id in torch.nonzero(done_mask, as_tuple=False).flatten().tolist():
+                            fired_terms = [name for name, values in term_dones.items() if bool(values[env_id].item())]
+                            result = "SUCCESS" if bool(success_env[env_id].item()) else "FAILURE"
+                            reason = "+".join(fired_terms) if fired_terms else "done"
+                            episode_number = int(total_buffer[env_id].item()) + 1
+                            episode_steps = int(episode_step_buffer[env_id].item())
+                            d_start = float(episode_start_d_buffer[env_id].item())
+                            d_final = float(d_pre_step[env_id].item())
+                            print(
+                                f"[EPISODE] env={env_id} episode={episode_number}/{test_time} "
+                                f"result={result} reason={reason} "
+                                f"steps={episode_steps} time={episode_steps * dt:.3f}s "
+                                f"d_start={d_start:.5f} d_final={d_final:.5f} "
+                                f"delta_d={d_start - d_final:.5f}",
+                                flush=True,
+                            )
                 if torch.any(success_done_mask):
                     success_slots = total_buffer[success_done_mask]
                     success_time_buffer[success_done_mask,

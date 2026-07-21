@@ -444,10 +444,23 @@ class GOMPRLEnv(ManagerBasedRLEnv):
         cache_path = os.path.join(pwd, "assets/grasp_cache", pre_grasp_cache_file_name)
         force_recompute = os.environ.get("GOMP_FORCE_RECOMPUTE_GRASPS", "0") == "1"
 
+        def _dump_computed_grasps_and_exit():
+            os.makedirs(os.path.dirname(cache_path), exist_ok=True)
+            tmp_path = f"{cache_path}.tmp.{os.getpid()}"
+            print(f"Dumping pre-computed grasps to {cache_path}")
+            with open(tmp_path, "wb") as f:
+                pickle.dump(self.pre_computed_grasps.detach().cpu(), f)
+            os.replace(tmp_path, cache_path)
+            print("Pre-computed grasp generation and dumping completed.")
+            print("The training/evaluation process has been terminated intentionally after cache generation.")
+            print("Please re-run the process with GOMP_FORCE_RECOMPUTE_GRASPS=0 to load the dumped cache.")
+            exit(0)
+
         if force_recompute:
             rank = os.environ.get("LOCAL_RANK", "0")
             print(f"Forcing grasp recomputation on local rank {rank}; ignoring dumped cache at {cache_path}")
             self._load_grasp_reference(cfg)
+            _dump_computed_grasps_and_exit()
         elif os.path.exists(cache_path):
             print(f"Loading dumped grasps from {cache_path}")
             del self.obj_pcd_for_grasp
@@ -488,16 +501,7 @@ class GOMPRLEnv(ManagerBasedRLEnv):
 
             print(f"No dumped grasps found at {cache_path}, computing grasps...")
             self._load_grasp_reference(cfg)
-            os.makedirs(os.path.dirname(cache_path), exist_ok=True)
-            print(f"Dumping pre-computed grasps to {cache_path}")
-            with open(cache_path, "wb") as f:
-                pickle.dump(self.pre_computed_grasps.detach().cpu(), f)
-
-            print("Pre-computed grasp generation and dumping completed.")
-            print("The training/evaluation process has been terminated intentionally to avoid an unknown issue.")
-            print("Please re-run the process to continue, with the pre-computed grasps loaded from the dumped file.")
-
-            exit(0)
+            _dump_computed_grasps_and_exit()
 
     def _preprocess_auto_target(self, cfg: GOMPEnvCfg):
         auto_grasp_targets = []
