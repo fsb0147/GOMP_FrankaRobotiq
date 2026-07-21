@@ -38,13 +38,13 @@ export OMNI_DATA_DIR="$ROOT/.runtime_cache/omni_data"
 export OMNI_LOG_DIR="$ROOT/.runtime_cache/omni_logs"
 export TMPDIR="$RUN_TMP"
 export TERM="${TERM:-xterm}"
-# Default to the no-mimic Franka/Robotiq USD and the custom zero-height table.
+# Default to the no-mimic Franka/Robotiq USD and the lab table.
 # Only finger_joint is actively driven; the original GOMP object set is unchanged.
 export GOMP_ROBOT_USD="${GOMP_ROBOT_USD:-/home/shubao/isaaclab510/IsaacLab/test_GOMP/beifen/GOMP_Robotiq/assets/franka_base/gomp_franka_robotiq_8axis_deletemimic.usd}"
 export GOMP_ROBOT_ARTICULATION_ROOT="${GOMP_ROBOT_ARTICULATION_ROOT:-/franka}"
 export GOMP_ROBOTIQ_HAS_MIMIC="${GOMP_ROBOTIQ_HAS_MIMIC:-0}"
-export GOMP_TABLE_USD="${GOMP_TABLE_USD:-/home/shubao/share/Franka/base/gomp_table_zero.usd}"
-export GOMP_TABLE_HEIGHT="${GOMP_TABLE_HEIGHT:-0.0}"
+export GOMP_TABLE_USD="${GOMP_TABLE_USD:-/home/shubao/share/Franka/base/franka_lab/lab_table.usd}"
+export GOMP_TABLE_HEIGHT="${GOMP_TABLE_HEIGHT:-0.116}"
 export GOMP_OBJECT_FILE="${GOMP_OBJECT_FILE:-/home/shubao/isaaclab510/IsaacLab/test_GOMP/beifen/GOMP_Robotiq/GOMP/data/GOMP_USD/seen_custom.json}"
 export GOMP_ROBOTIQ_CLOSED_POS_DEG="${GOMP_ROBOTIQ_CLOSED_POS_DEG:-46.0}"
 export GOMP_ROBOTIQ_STIFFNESS="${GOMP_ROBOTIQ_STIFFNESS:-5000.0}"

@@ -175,12 +175,16 @@ def object_goal_init_position(
         object_cfg: SceneEntityCfg = SceneEntityCfg("object"),
         use_relative: bool = False,
 ) -> torch.Tensor:
-    obj_init_posi = env.obj_init_position.clone()
+    """Return the episode target XY, optionally relative to the current object XY.
+
+    The function name is kept for observation/checkpoint configuration compatibility.
+    """
+    obj_target_posi = env.obj_goal_state[:, :2].clone()
     if use_relative:
         object: RigidObject = env.scene[object_cfg.name]
         obj_pos = object.data.root_pos_w - env.scene.env_origins
-        obj_init_posi = obj_init_posi - obj_pos[:, :2]
-    return obj_init_posi
+        obj_target_posi = obj_target_posi - obj_pos[:, :2]
+    return obj_target_posi
 
 
 def object_goal(
@@ -606,7 +610,7 @@ def active_grasp_pose(
         active_idx = env.sticky_mgr.active_idx  # (num_envs,)
     else:
         auto_grasp_targets = env.auto_grasp_targets.clone()  # (num_envs, G, 7)
-        auto_grasp_targets[:, :, :2] += env.obj_init_position.unsqueeze(1)
+        auto_grasp_targets[:, :, :2] += env.obj_goal_state[:, :2].unsqueeze(1)
         obj_kpts = env.obj_bbox  # (num_envs, 8, 3)
         curr_kpts_tf = math_utils.quat_apply(object_quat.unsqueeze(1).repeat(1, 8, 1),
                                              obj_kpts) + object_pos.unsqueeze(1)
@@ -664,7 +668,7 @@ def get_success_env(
     object_quat = object.data.root_quat_w  # (num_envs, 4)
 
     object_goal_states = env.auto_grasp_targets.clone()  # (num_envs, G, 7)
-    object_goal_states[:, :, :2] += env.obj_init_position.unsqueeze(1)
+    object_goal_states[:, :, :2] += env.obj_goal_state[:, :2].unsqueeze(1)
     object_pos_expanded = object_pos.unsqueeze(1).repeat(1, object_goal_states.shape[1], 1)  # (num_envs, G, 3)
     object_quat_expanded = object_quat.unsqueeze(1).repeat(1, object_goal_states.shape[1], 1)  # (num_envs, G, 4)
     pos_error = object_pos_expanded[:, :, :2] - object_goal_states[:, :, :2]
@@ -712,7 +716,7 @@ def get_grasp_implicit_dist(
     object_quat = object.data.root_quat_w  # (num_envs, 4)
 
     auto_grasp_targets = env.auto_grasp_targets.clone()  # (num_envs, G, 7)
-    auto_grasp_targets[:, :, :2] += env.obj_init_position.unsqueeze(1)
+    auto_grasp_targets[:, :, :2] += env.obj_goal_state[:, :2].unsqueeze(1)
     obj_kpts = env.obj_bbox  # (num_envs, 8, 3)
 
     if ignore_translation:

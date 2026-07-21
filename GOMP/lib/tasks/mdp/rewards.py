@@ -104,7 +104,7 @@ def manip_object_auto_softsticky(
     object_pos = object_asset.data.root_pos_w - env.scene.env_origins  # (num_envs, 3)
     object_quat = object_asset.data.root_quat_w  # (num_envs, 4)
     auto_grasp_targets = env.auto_grasp_targets.clone()  # (num_envs, G, 7)
-    auto_grasp_targets[:, :, :2] += env.obj_init_position.unsqueeze(1)
+    auto_grasp_targets[:, :, :2] += env.obj_goal_state[:, :2].unsqueeze(1)
     obj_kpts = env.obj_bbox  # (num_envs, 8, 3)
 
     if planar:
@@ -266,7 +266,7 @@ def manip_object_auto(
     object_pos = object_asset.data.root_pos_w - env.scene.env_origins  # (num_envs, 3)
     object_quat = object_asset.data.root_quat_w  # (num_envs, 4)
     auto_grasp_targets = env.auto_grasp_targets.clone()  # (num_envs, G, 7)
-    auto_grasp_targets[:, :, :2] += env.obj_init_position.unsqueeze(1)
+    auto_grasp_targets[:, :, :2] += env.obj_goal_state[:, :2].unsqueeze(1)
 
     obj_kpts = env.obj_bbox  # (num_envs, 8, 3)
     curr_kpts_tf = math_utils.quat_apply(object_quat.unsqueeze(1).repeat(1, 8, 1), obj_kpts) + object_pos.unsqueeze(1)

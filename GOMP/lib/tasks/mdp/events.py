@@ -102,6 +102,7 @@ def reset_object_target_state(
         asset_cfg: SceneEntityCfg = SceneEntityCfg("object"),
         random_init_xy: bool = True,
         stable_align: bool = True,
+        target_distance_range: tuple[float, float] | None = None,
 ):
     asset: RigidObject = env.scene[asset_cfg.name]
     obj_pos = asset.data.root_pos_w - env.scene.env_origins
@@ -149,9 +150,68 @@ def reset_object_target_state(
     target_obj_quat = math_utils.quat_from_matrix(target_obj_rotmat)
 
     if random_init_xy:
-        xy_range_diff = env.obj_operate_range["max"] - env.obj_operate_range["min"]
-        target_obj_xy = env.obj_operate_range["min"] + torch.rand(
-            (len(env_ids), 2), device=asset.device) * xy_range_diff
+        xy_min = env.obj_operate_range["min"]
+        xy_max = env.obj_operate_range["max"]
+        if target_distance_range is None:
+            xy_range_diff = xy_max - xy_min
+            target_obj_xy = xy_min + torch.rand((len(env_ids), 2), device=asset.device) * xy_range_diff
+        else:
+            min_distance, max_distance = target_distance_range
+            if min_distance < 0.0 or max_distance < min_distance:
+                raise ValueError(
+                    "target_distance_range must satisfy 0 <= min_distance <= max_distance, "
+                    f"got {target_distance_range}"
+                )
+
+            # Sample a target a controlled distance from the episode's initial
+            # object position. Reject directions that leave the operating area
+            # so the requested push distance is preserved (unlike clamping).
+            init_xy = env.obj_init_position[env_ids]
+            target_obj_xy = torch.empty_like(init_xy)
+            unresolved = torch.ones(len(env_ids), dtype=torch.bool, device=asset.device)
+            for _ in range(32):
+                if not torch.any(unresolved):
+                    break
+                unresolved_ids = torch.where(unresolved)[0]
+                count = unresolved_ids.numel()
+                distance = min_distance + (max_distance - min_distance) * torch.rand(count, device=asset.device)
+                angle = 2.0 * torch.pi * torch.rand(count, device=asset.device)
+                offset = torch.stack((distance * torch.cos(angle), distance * torch.sin(angle)), dim=-1)
+                candidate = init_xy[unresolved_ids] + offset
+                valid = torch.all((candidate >= xy_min) & (candidate <= xy_max), dim=-1)
+                if torch.any(valid):
+                    accepted_ids = unresolved_ids[valid]
+                    target_obj_xy[accepted_ids] = candidate[valid]
+                    unresolved[accepted_ids] = False
+
+            if torch.any(unresolved):
+                # Deterministic fallback along the segment to the farthest
+                # workspace corner. The rectangular workspace is convex, so
+                # this remains in bounds while retaining the requested range.
+                unresolved_ids = torch.where(unresolved)[0]
+                fallback_init = init_xy[unresolved_ids]
+                corners = torch.stack((
+                    torch.stack((xy_min[0], xy_min[1])),
+                    torch.stack((xy_min[0], xy_max[1])),
+                    torch.stack((xy_max[0], xy_min[1])),
+                    torch.stack((xy_max[0], xy_max[1])),
+                ))
+                corner_delta = corners.unsqueeze(0) - fallback_init.unsqueeze(1)
+                corner_distance = torch.linalg.norm(corner_delta, dim=-1)
+                farthest_idx = torch.argmax(corner_distance, dim=-1)
+                fallback_rows = torch.arange(len(unresolved_ids), device=asset.device)
+                farthest_distance = corner_distance[fallback_rows, farthest_idx]
+                if torch.any(farthest_distance < min_distance):
+                    raise ValueError(
+                        "target_distance_range cannot be satisfied inside obj_operate_range for every initial pose"
+                    )
+                fallback_delta = corner_delta[fallback_rows, farthest_idx]
+                fallback_direction = torch.nn.functional.normalize(fallback_delta, dim=-1)
+                fallback_distance = torch.minimum(
+                    torch.full_like(farthest_distance, 0.5 * (min_distance + max_distance)),
+                    farthest_distance,
+                )
+                target_obj_xy[unresolved_ids] = fallback_init + fallback_distance.unsqueeze(1) * fallback_direction
     else:
         target_obj_xy = env.obj_init_position[env_ids]  # (N, 2)
 

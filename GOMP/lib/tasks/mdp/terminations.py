@@ -40,7 +40,7 @@ def object_manip_success_auto(
     object_quat = object.data.root_quat_w  # (num_envs, 4)
 
     object_goal_states = env.auto_grasp_targets.clone()  # (num_envs, G, 7)
-    object_goal_states[:, :, :2] += env.obj_init_position.unsqueeze(1)
+    object_goal_states[:, :, :2] += env.obj_goal_state[:, :2].unsqueeze(1)
     object_pos_expanded = object_pos.unsqueeze(1).repeat(1, object_goal_states.shape[1], 1)  # (num_envs, G, 3)
     object_quat_expanded = object_quat.unsqueeze(1).repeat(1, object_goal_states.shape[1], 1)  # (num_envs, G, 4)
     pos_error = object_pos_expanded[:, :, :2] - object_goal_states[:, :, :2]
