@@ -271,7 +271,6 @@ class EventAutoCfg():
             "asset_cfg": SceneEntityCfg("object"),
             "random_init_xy": True,
             "stable_align": True,
-            "target_distance_range": (0.10, 0.20),
         },
     )
 
@@ -294,8 +293,6 @@ class CurriculumAutoCfg:
                               "end_lin_vel_threshold": 0.01,
                               "start_ang_vel_threshold": 1.2,
                               "end_ang_vel_threshold": 0.1,
-                              "start_pos_threshold": 0.05,
-                              "end_pos_threshold": 0.02,
                           })
 
 
@@ -377,6 +374,7 @@ class GOMPEnvCfg(ManagerBasedRLEnvCfg):
         self.viewer.eye = (3.5, 3.5, 3.5)
         # simulation settings
         self.sim.dt = 1.0 / 80.0
+        self.sim.physx.enable_ccd = True
         self.sim.physics_material.static_friction = 0.5
         self.sim.physics_material.dynamic_friction = 0.5
 

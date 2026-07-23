@@ -46,8 +46,6 @@ class curricul_object_manip_success_stable_vel(ManagerTermBase):
         end_lin_vel_threshold: float = 0.01,
         start_ang_vel_threshold: float = 1.0,
         end_ang_vel_threshold: float = 0.1,
-        start_pos_threshold: float = 0.05,
-        end_pos_threshold: float = 0.02,
     ) -> float:
         # update term settings
         if env.common_step_counter > start_steps:
@@ -58,8 +56,6 @@ class curricul_object_manip_success_stable_vel(ManagerTermBase):
                                                                                             end_lin_vel_threshold)
             self._term_cfg.params["ang_vel_threshold"] = start_ang_vel_threshold - scale * (start_ang_vel_threshold -
                                                                                             end_ang_vel_threshold)
-            self._term_cfg.params["pos_threshold"] = start_pos_threshold - scale * (start_pos_threshold -
-                                                                                    end_pos_threshold)
             env.termination_manager.set_term_cfg(term_name, self._term_cfg)
         else:
             scale = 0.0

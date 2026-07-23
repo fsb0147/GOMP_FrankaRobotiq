@@ -9,7 +9,7 @@ from tqdm import tqdm
 import pickle
 from typing import TYPE_CHECKING, List
 
-from pxr import UsdGeom
+from pxr import Gf, UsdGeom
 import isaaclab.utils.math as math_utils
 import isaacsim.core.utils.bounds as bounds_utils
 from isaaclab.envs import ManagerBasedRLEnv
@@ -27,6 +27,10 @@ class GOMPRLEnv(ManagerBasedRLEnv):
         super().__init__(cfg, render_mode, **kwargs)
 
         self._load_data(cfg)
+        if self.visualize_operate_range:
+            self._create_operate_range_visualization()
+        if self.visualize_target_position:
+            self._create_target_position_visualization()
         if self.random_object_friction or self.random_table_friction:
             self._setup_material_buckets(cfg)
 
@@ -64,6 +68,8 @@ class GOMPRLEnv(ManagerBasedRLEnv):
         self.mirror_grasps = cfg.mirror_grasps
         self.random_object_friction = cfg.random_object_friction
         self.random_table_friction = cfg.random_table_friction
+        self.visualize_operate_range = os.environ.get("GOMP_VISUALIZE_OPERATE_RANGE", "0") == "1"
+        self.visualize_target_position = os.environ.get("GOMP_VISUALIZE_TARGET_POSITION", "0") == "1"
         self.robot_init_joints_box = {
             "min": torch.tensor(cfg.robot_init_joints_box[0], device=cfg.sim.device, dtype=torch.float32),
             "max": torch.tensor(cfg.robot_init_joints_box[1], device=cfg.sim.device, dtype=torch.float32),
@@ -91,6 +97,68 @@ class GOMPRLEnv(ManagerBasedRLEnv):
 
         self.previous_ee_state = None
         self.previous_obj_state = None
+
+    def _create_operate_range_visualization(self):
+        """Draw a non-physical rectangle showing the valid object XY region."""
+        xy_min = self.obj_operate_range["min"].detach().cpu().tolist()
+        xy_max = self.obj_operate_range["max"].detach().cpu().tolist()
+        env_origins = self.scene.env_origins.detach().cpu().tolist()
+        marker_z = self.table_height + 0.004
+
+        for env_id, origin in enumerate(env_origins):
+            points = [
+                Gf.Vec3f(origin[0] + xy_min[0], origin[1] + xy_min[1], origin[2] + marker_z),
+                Gf.Vec3f(origin[0] + xy_max[0], origin[1] + xy_min[1], origin[2] + marker_z),
+                Gf.Vec3f(origin[0] + xy_max[0], origin[1] + xy_max[1], origin[2] + marker_z),
+                Gf.Vec3f(origin[0] + xy_min[0], origin[1] + xy_max[1], origin[2] + marker_z),
+            ]
+            marker = UsdGeom.BasisCurves.Define(
+                self.scene.stage,
+                f"/Visuals/GOMPObjectOperateRange/env_{env_id}",
+            )
+            marker.CreateTypeAttr(UsdGeom.Tokens.linear)
+            marker.CreateWrapAttr(UsdGeom.Tokens.periodic)
+            marker.CreateCurveVertexCountsAttr([len(points)])
+            marker.CreatePointsAttr(points)
+            marker.CreateWidthsAttr([0.006])
+            marker.SetWidthsInterpolation(UsdGeom.Tokens.constant)
+            marker.CreateDisplayColorPrimvar(UsdGeom.Tokens.constant).Set([Gf.Vec3f(0.1, 1.0, 0.1)])
+
+        print(
+            "[INFO] Visualizing object operate range: "
+            f"x=[{xy_min[0]:.3f}, {xy_max[0]:.3f}], y=[{xy_min[1]:.3f}, {xy_max[1]:.3f}]"
+        )
+
+    def _create_target_position_visualization(self):
+        """Create non-physical red spheres that track each episode's target XY."""
+        self._target_position_translate_ops = []
+        marker_z = self.table_height + 0.018
+        env_origins = self.scene.env_origins.detach().cpu().tolist()
+
+        for env_id, origin in enumerate(env_origins):
+            marker = UsdGeom.Sphere.Define(
+                self.scene.stage,
+                f"/Visuals/GOMPObjectTarget/env_{env_id}",
+            )
+            marker.CreateRadiusAttr(0.012)
+            marker.CreateDisplayColorPrimvar(UsdGeom.Tokens.constant).Set([Gf.Vec3f(1.0, 0.1, 0.1)])
+            translate_op = UsdGeom.Xformable(marker.GetPrim()).AddTranslateOp()
+            translate_op.Set(Gf.Vec3d(origin[0], origin[1], origin[2] + marker_z))
+            self._target_position_translate_ops.append(translate_op)
+
+        print("[INFO] Visualizing episode target XY with red sphere markers.")
+
+    def _update_target_position_visualization(self, env_ids: torch.Tensor):
+        """Move target markers after target positions are resampled on reset."""
+        target_xy = self.obj_goal_state[env_ids, :2].detach().cpu().tolist()
+        env_origins = self.scene.env_origins[env_ids].detach().cpu().tolist()
+        marker_z = self.table_height + 0.018
+        env_id_list = env_ids.detach().cpu().tolist()
+
+        for env_id, xy, origin in zip(env_id_list, target_xy, env_origins):
+            self._target_position_translate_ops[env_id].Set(
+                Gf.Vec3d(origin[0] + xy[0], origin[1] + xy[1], origin[2] + marker_z)
+            )
 
     def _load_data(self, cfg: GOMPEnvCfg):
         self.table_height = cfg.table_height
