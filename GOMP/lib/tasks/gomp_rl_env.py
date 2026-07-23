@@ -27,6 +27,8 @@ class GOMPRLEnv(ManagerBasedRLEnv):
         super().__init__(cfg, render_mode, **kwargs)
 
         self._load_data(cfg)
+        if self.target_pose_file is not None:
+            self._load_target_pose_config(cfg)
         if self.visualize_operate_range:
             self._create_operate_range_visualization()
         if self.visualize_target_position:
@@ -62,6 +64,11 @@ class GOMPRLEnv(ManagerBasedRLEnv):
         self.debug = cfg.debug
         self.use_dumped_grasp = cfg.use_dumped_grasp
         self.auto_target = True if hasattr(cfg, "auto_target") and cfg.auto_target else False
+        self.target_pose_file = os.environ.get(
+            "GOMP_TARGET_POSE_FILE",
+            getattr(cfg, "target_pose_file", None),
+        ) or None
+        self.configured_target_quat = None
         self.num_grasps_per_object = cfg.num_grasps_per_object
         self.num_points = cfg.num_points
         self.num_points_grasp = cfg.num_points_grasp
@@ -98,6 +105,90 @@ class GOMPRLEnv(ManagerBasedRLEnv):
         self.previous_ee_state = None
         self.previous_obj_state = None
 
+    def _load_target_pose_config(self, cfg: GOMPEnvCfg):
+        """Load one world-frame target orientation for every spawned object."""
+        config_path = self.target_pose_file
+        if not os.path.isabs(config_path):
+            config_path = os.path.join(os.getcwd(), config_path)
+        with open(config_path, "r", encoding="utf-8") as stream:
+            config = json.load(stream)
+
+        if not isinstance(config, dict):
+            raise ValueError(f"Target pose config must be a JSON object: {config_path}")
+        entries = config.get("objects", [])
+        if not isinstance(entries, list):
+            raise ValueError(f"'objects' must be a list in target pose config: {config_path}")
+
+        def _read_quaternion(entry, label):
+            if not isinstance(entry, dict) or "quaternion_wxyz" not in entry:
+                raise ValueError(f"{label} must contain 'quaternion_wxyz'")
+            quat = torch.tensor(entry["quaternion_wxyz"], dtype=torch.float32, device=cfg.sim.device)
+            if quat.shape != (4,):
+                raise ValueError(f"{label}.quaternion_wxyz must contain exactly four values")
+            if not torch.isfinite(quat).all():
+                raise ValueError(f"{label}.quaternion_wxyz contains a non-finite value")
+            norm = torch.linalg.vector_norm(quat)
+            if norm <= 1.0e-8:
+                raise ValueError(f"{label}.quaternion_wxyz must have non-zero norm")
+            return quat / norm
+
+        default_quat = None
+        if "default" in config:
+            default_quat = _read_quaternion(config["default"], "default")
+
+        poses_by_id = {}
+        poses_by_path = {}
+        for index, entry in enumerate(entries):
+            label = f"objects[{index}]"
+            if not isinstance(entry, dict):
+                raise ValueError(f"{label} must be a JSON object")
+            if "id" not in entry and "usd_path" not in entry:
+                raise ValueError(f"{label} must contain 'id' or 'usd_path'")
+            quat = _read_quaternion(entry, label)
+            if "id" in entry:
+                object_id = str(entry["id"])
+                if object_id in poses_by_id:
+                    raise ValueError(f"Duplicate target pose id {entry['id']!r} in {config_path}")
+                poses_by_id[object_id] = quat
+            if "usd_path" in entry:
+                usd_path = os.path.normpath(entry["usd_path"])
+                if usd_path in poses_by_path:
+                    raise ValueError(f"Duplicate target pose usd_path {entry['usd_path']!r} in {config_path}")
+                poses_by_path[usd_path] = quat
+
+        if not cfg.meta_data:
+            raise ValueError("Object metadata is empty; target orientations cannot be assigned")
+
+        target_quats = []
+        missing_objects = []
+        for env_id in range(self.num_envs):
+            # MultiAssetSpawner uses the same modulo mapping when random_choice=False.
+            meta = cfg.meta_data[env_id % len(cfg.meta_data)]
+            usd_path = os.path.normpath(meta["usd_path"])
+            quat = poses_by_path.get(usd_path)
+            if quat is None and "id" in meta:
+                quat = poses_by_id.get(str(meta["id"]))
+            if quat is None:
+                quat = default_quat
+            if quat is None:
+                missing_objects.append(
+                    f"env {env_id}: id={meta.get('id')!r}, usd_path={meta['usd_path']!r}"
+                )
+            else:
+                target_quats.append(quat)
+
+        if missing_objects:
+            preview = "\n  ".join(missing_objects[:10])
+            suffix = "" if len(missing_objects) <= 10 else f"\n  ... and {len(missing_objects) - 10} more"
+            raise ValueError(
+                f"No target orientation configured for {len(missing_objects)} spawned objects in {config_path}:\n"
+                f"  {preview}{suffix}\n"
+                "Add matching entries or a top-level 'default' orientation."
+            )
+
+        self.configured_target_quat = torch.stack(target_quats, dim=0)
+        print(f"[INFO] Loaded configured target orientations from {config_path}")
+
     def _create_operate_range_visualization(self):
         """Draw a non-physical rectangle showing the valid object XY region."""
         xy_min = self.obj_operate_range["min"].detach().cpu().tolist()
@@ -130,35 +221,77 @@ class GOMPRLEnv(ManagerBasedRLEnv):
         )
 
     def _create_target_position_visualization(self):
-        """Create non-physical red spheres that track each episode's target XY."""
-        self._target_position_translate_ops = []
-        marker_z = self.table_height + 0.018
+        """Create non-physical RGB frames that track the target poses."""
+        self._target_frame_ops = []
         env_origins = self.scene.env_origins.detach().cpu().tolist()
+        num_target_frames = 8 if self.configured_target_quat is not None else 1
+        axis_length = 0.08
+        axis_width = 0.006
+        axes = (
+            ("x", Gf.Vec3f(axis_length, 0.0, 0.0), Gf.Vec3f(1.0, 0.1, 0.1)),
+            ("y", Gf.Vec3f(0.0, axis_length, 0.0), Gf.Vec3f(0.1, 1.0, 0.1)),
+            ("z", Gf.Vec3f(0.0, 0.0, axis_length), Gf.Vec3f(0.1, 0.3, 1.0)),
+        )
 
         for env_id, origin in enumerate(env_origins):
-            marker = UsdGeom.Sphere.Define(
-                self.scene.stage,
-                f"/Visuals/GOMPObjectTarget/env_{env_id}",
-            )
-            marker.CreateRadiusAttr(0.012)
-            marker.CreateDisplayColorPrimvar(UsdGeom.Tokens.constant).Set([Gf.Vec3f(1.0, 0.1, 0.1)])
-            translate_op = UsdGeom.Xformable(marker.GetPrim()).AddTranslateOp()
-            translate_op.Set(Gf.Vec3d(origin[0], origin[1], origin[2] + marker_z))
-            self._target_position_translate_ops.append(translate_op)
+            env_frame_ops = []
+            for target_id in range(num_target_frames):
+                frame_path = f"/Visuals/GOMPObjectTarget/env_{env_id}/target_{target_id}"
+                frame = UsdGeom.Xform.Define(self.scene.stage, frame_path)
+                frame_xformable = UsdGeom.Xformable(frame.GetPrim())
+                translate_op = frame_xformable.AddTranslateOp()
+                orient_op = frame_xformable.AddOrientOp()
+                translate_op.Set(Gf.Vec3d(origin[0], origin[1], origin[2] + self.table_height))
+                orient_op.Set(Gf.Quatf(1.0, Gf.Vec3f(0.0, 0.0, 0.0)))
+                env_frame_ops.append((translate_op, orient_op))
 
-        print("[INFO] Visualizing episode target XY with red sphere markers.")
+                for axis_name, endpoint, color in axes:
+                    curve = UsdGeom.BasisCurves.Define(
+                        self.scene.stage,
+                        f"{frame_path}/{axis_name}_axis",
+                    )
+                    curve.CreateTypeAttr(UsdGeom.Tokens.linear)
+                    curve.CreateWrapAttr(UsdGeom.Tokens.nonperiodic)
+                    curve.CreateCurveVertexCountsAttr([2])
+                    curve.CreatePointsAttr([Gf.Vec3f(0.0, 0.0, 0.0), endpoint])
+                    curve.CreateWidthsAttr([axis_width])
+                    curve.SetWidthsInterpolation(UsdGeom.Tokens.constant)
+                    curve.CreateDisplayColorPrimvar(UsdGeom.Tokens.constant).Set([color])
+            self._target_frame_ops.append(env_frame_ops)
+
+        print(
+            f"[INFO] Visualizing {num_target_frames} target pose frame(s) per environment "
+            "(X=red, Y=green, Z=blue)."
+        )
 
     def _update_target_position_visualization(self, env_ids: torch.Tensor):
-        """Move target markers after target positions are resampled on reset."""
-        target_xy = self.obj_goal_state[env_ids, :2].detach().cpu().tolist()
+        """Move and rotate target frames after targets are resampled on reset."""
+        if self.configured_target_quat is not None:
+            target_states = self.auto_grasp_targets[env_ids].clone()
+            target_states[:, :, :2] += self.obj_goal_state[env_ids, :2].unsqueeze(1)
+        else:
+            target_states = self.obj_goal_state[env_ids].unsqueeze(1)
+
+        target_states = target_states.detach().cpu().tolist()
         env_origins = self.scene.env_origins[env_ids].detach().cpu().tolist()
-        marker_z = self.table_height + 0.018
         env_id_list = env_ids.detach().cpu().tolist()
 
-        for env_id, xy, origin in zip(env_id_list, target_xy, env_origins):
-            self._target_position_translate_ops[env_id].Set(
-                Gf.Vec3d(origin[0] + xy[0], origin[1] + xy[1], origin[2] + marker_z)
-            )
+        for env_id, targets, origin in zip(env_id_list, target_states, env_origins):
+            for target_id, target in enumerate(targets):
+                translate_op, orient_op = self._target_frame_ops[env_id][target_id]
+                translate_op.Set(
+                    Gf.Vec3d(
+                        origin[0] + target[0],
+                        origin[1] + target[1],
+                        origin[2] + target[2],
+                    )
+                )
+                orient_op.Set(
+                    Gf.Quatf(
+                        target[3],
+                        Gf.Vec3f(target[4], target[5], target[6]),
+                    )
+                )
 
     def _load_data(self, cfg: GOMPEnvCfg):
         self.table_height = cfg.table_height
@@ -572,6 +705,52 @@ class GOMPRLEnv(ManagerBasedRLEnv):
             _dump_computed_grasps_and_exit()
 
     def _preprocess_auto_target(self, cfg: GOMPEnvCfg):
+        if self.configured_target_quat is not None:
+            num_yaw_targets = 8
+            base_rotmat = math_utils.matrix_from_quat(self.configured_target_quat)
+            yaw_angles = (
+                torch.arange(num_yaw_targets, dtype=torch.float32, device=self.device)
+                * (2.0 * torch.pi / num_yaw_targets)
+            )
+            cos_angles = torch.cos(yaw_angles)
+            sin_angles = torch.sin(yaw_angles)
+            yaw_rotmat = torch.zeros(
+                (num_yaw_targets, 3, 3),
+                dtype=torch.float32,
+                device=self.device,
+            )
+            yaw_rotmat[:, 0, 0] = cos_angles
+            yaw_rotmat[:, 0, 1] = -sin_angles
+            yaw_rotmat[:, 1, 0] = sin_angles
+            yaw_rotmat[:, 1, 1] = cos_angles
+            yaw_rotmat[:, 2, 2] = 1.0
+
+            # Left multiplication rotates the configured world-frame orientation
+            # around the table/world Z axis at 45-degree intervals.
+            target_rotmat = yaw_rotmat.unsqueeze(0) @ base_rotmat.unsqueeze(1)  # (N, 8, 3, 3)
+            obj_pcd_target = (
+                target_rotmat @ self.obj_pcd_from_mesh.unsqueeze(1).transpose(2, 3)
+            ).transpose(2, 3)
+            target_z = self.table_height - torch.min(obj_pcd_target[:, :, :, 2], dim=2).values
+            target_xyz = torch.zeros(
+                (self.num_envs, num_yaw_targets, 3),
+                dtype=torch.float32,
+                device=self.device,
+            )
+            target_xyz[:, :, 2] = target_z
+            target_quat = math_utils.quat_from_matrix(
+                target_rotmat.reshape(-1, 3, 3)
+            ).reshape(self.num_envs, num_yaw_targets, 4)
+            # Auto rewards and success checks consume this candidate set. A configured
+            # base pose expands into eight exact goals around the table Z axis.
+            self.auto_grasp_targets = torch.cat([target_xyz, target_quat], dim=2)  # (N, 8, 7)
+            self.sticky_mgr = StickyTargetManager(
+                num_envs=self.num_envs,
+                num_goals=num_yaw_targets,
+                device=self.device,
+            )
+            return
+
         auto_grasp_targets = []
         rot_180_x = torch.tensor([[1, 0, 0, 0], [0, -1, 0, 0], [0, 0, -1, 0], [0, 0, 0, 1]],
                                  dtype=torch.float32,

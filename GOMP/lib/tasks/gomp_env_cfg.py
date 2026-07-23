@@ -331,6 +331,7 @@ class GOMPEnvCfg(ManagerBasedRLEnvCfg):
     curriculum: CurriculumAutoCfg = CurriculumAutoCfg()
 
     object_file: str = "data/GOMP_USD/seen.json"
+    target_pose_file: str | None = None
     use_robot: str = "isaac_franka"  # "isaac_franka" | "custom_franka"
     max_pos: float = 0.06
     max_ori: float = 0.1

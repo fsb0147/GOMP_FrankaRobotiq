@@ -1,0 +1,99 @@
+{
+    "default": {
+        "quaternion_wxyz": [1.0, 0.0, 0.0, 0.0]
+    },
+    "objects": [
+        {
+            "id": 1,
+            "quaternion_wxyz": [1.0, 0.0, 0.0, 0.0]
+        },
+        {
+            "id": 2,
+            "quaternion_wxyz": [1.0, 0.0, 0.0, 0.0]
+        },
+        {
+            "id": 3,
+            "quaternion_wxyz": [1.0, 0.0, 0.0, 0.0]
+        },
+        {
+            "id": 4,
+            "quaternion_wxyz": [1.0, 0.0, 0.0, 0.0]
+        },
+        {
+            "id": 5,
+            "quaternion_wxyz": [1.0, 0.0, 0.0, 0.0]
+        },
+        {
+            "id": 6,
+            "quaternion_wxyz": [1.0, 0.0, 0.0, 0.0]
+        },
+        {
+            "id": 7,
+            "quaternion_wxyz": [1.0, 0.0, 0.0, 0.0]
+        },
+        {
+            "id": 8,
+            "quaternion_wxyz": [1.0, 0.0, 0.0, 0.0]
+        },
+        {
+            "id": 9,
+            "quaternion_wxyz": [1.0, 0.0, 0.0, 0.0]
+        },
+        {
+            "id": 10,
+            "quaternion_wxyz": [1.0, 0.0, 0.0, 0.0]
+        },
+        {
+            "id": 11,
+            "quaternion_wxyz": [1.0, 0.0, 0.0, 0.0]
+        },
+        {
+            "id": 12,
+            "quaternion_wxyz": [1.0, 0.0, 0.0, 0.0]
+        },
+        {
+            "id": 13,
+            "quaternion_wxyz": [1.0, 0.0, 0.0, 0.0]
+        },
+        {
+            "id": 14,
+            "quaternion_wxyz": [1.0, 0.0, 0.0, 0.0]
+        },
+        {
+            "id": 15,
+            "quaternion_wxyz": [1.0, 0.0, 0.0, 0.0]
+        },
+        {
+            "id": 16,
+            "quaternion_wxyz": [1.0, 0.0, 0.0, 0.0]
+        },
+        {
+            "id": 17,
+            "quaternion_wxyz": [1.0, 0.0, 0.0, 0.0]
+        },
+        {
+            "id": 18,
+            "quaternion_wxyz": [1.0, 0.0, 0.0, 0.0]
+        },
+        {
+            "id": 19,
+            "quaternion_wxyz": [1.0, 0.0, 0.0, 0.0]
+        },
+        {
+            "id": 20,
+            "quaternion_wxyz": [1.0, 0.0, 0.0, 0.0]
+        },
+        {
+            "id": 21,
+            "quaternion_wxyz": [1.0, 0.0, 0.0, 0.0]
+        },
+        {
+            "id": 22,
+            "quaternion_wxyz": [1.0, 0.0, 0.0, 0.0]
+        },
+        {
+            "id": 23,
+            "quaternion_wxyz": [1.0, 0.0, 0.0, 0.0]
+        }
+    ]
+}

@@ -120,28 +120,36 @@ def reset_object_target_state(
     # apply obj pose to grasp
     grasp_to_w = obj_to_w @ grasp_to_obj
 
-    rot_180_x = torch.tensor([[1, 0, 0, 0], [0, -1, 0, 0], [0, 0, -1, 0], [0, 0, 0, 1]],
-                             dtype=torch.float32,
-                             device=asset.device).unsqueeze(0).repeat(len(env_ids), 1, 1)
-    rot_rand_z = torch.zeros((len(env_ids), 4, 4), dtype=torch.float32, device=asset.device)
-    angles = torch.rand(len(env_ids), device=asset.device) * 2 * torch.pi
-    cos_angles = torch.cos(angles)
-    sin_angles = torch.sin(angles)
-    rot_rand_z[:, 0, 0] = cos_angles
-    rot_rand_z[:, 0, 1] = -sin_angles
-    rot_rand_z[:, 1, 0] = sin_angles
-    rot_rand_z[:, 1, 1] = cos_angles
-    rot_rand_z[:, 2, 2] = 1.0
-    rot_rand_z[:, 3, 3] = 1.0
-    T = rot_rand_z @ rot_180_x @ torch.linalg.inv(grasp_to_w)
+    if env.configured_target_quat is not None:
+        # JSON orientations are absolute object orientations in the environment/world frame.
+        configured_quat = env.configured_target_quat[env_ids]
+        configured_rotmat = math_utils.matrix_from_quat(configured_quat)
+        configured_obj_to_w = torch.eye(4, device=asset.device).unsqueeze(0).repeat(len(env_ids), 1, 1)
+        configured_obj_to_w[:, :3, :3] = configured_rotmat
+        T = configured_obj_to_w @ torch.linalg.inv(obj_to_w)
+    else:
+        rot_180_x = torch.tensor([[1, 0, 0, 0], [0, -1, 0, 0], [0, 0, -1, 0], [0, 0, 0, 1]],
+                                 dtype=torch.float32,
+                                 device=asset.device).unsqueeze(0).repeat(len(env_ids), 1, 1)
+        rot_rand_z = torch.zeros((len(env_ids), 4, 4), dtype=torch.float32, device=asset.device)
+        angles = torch.rand(len(env_ids), device=asset.device) * 2 * torch.pi
+        cos_angles = torch.cos(angles)
+        sin_angles = torch.sin(angles)
+        rot_rand_z[:, 0, 0] = cos_angles
+        rot_rand_z[:, 0, 1] = -sin_angles
+        rot_rand_z[:, 1, 0] = sin_angles
+        rot_rand_z[:, 1, 1] = cos_angles
+        rot_rand_z[:, 2, 2] = 1.0
+        rot_rand_z[:, 3, 3] = 1.0
+        T = rot_rand_z @ rot_180_x @ torch.linalg.inv(grasp_to_w)
 
-    if stable_align:
-        unstable_target_obj_T = T @ obj_to_w
-        unstable_target_obj_rotmat = unstable_target_obj_T[:, :3, :3]
-        rotmat_stable_align = stabilize_rotation(unstable_target_obj_rotmat)
-        matrix_stable_align = torch.eye(4, device=asset.device).unsqueeze(0).repeat(len(env_ids), 1, 1)
-        matrix_stable_align[:, :3, :3] = rotmat_stable_align
-        T = matrix_stable_align @ T
+        if stable_align:
+            unstable_target_obj_T = T @ obj_to_w
+            unstable_target_obj_rotmat = unstable_target_obj_T[:, :3, :3]
+            rotmat_stable_align = stabilize_rotation(unstable_target_obj_rotmat)
+            matrix_stable_align = torch.eye(4, device=asset.device).unsqueeze(0).repeat(len(env_ids), 1, 1)
+            matrix_stable_align[:, :3, :3] = rotmat_stable_align
+            T = matrix_stable_align @ T
 
     target_grasp = T @ grasp_to_w
     target_obj_T = T @ obj_to_w
@@ -162,7 +170,7 @@ def reset_object_target_state(
 
     target_obj_state = torch.cat([target_obj_xy, target_obj_z.unsqueeze(1), target_obj_quat], dim=-1)
     env.obj_goal_state[env_ids] = target_obj_state
-    if getattr(env, "visualize_target_position", False) and hasattr(env, "_target_position_translate_ops"):
+    if getattr(env, "visualize_target_position", False) and hasattr(env, "_target_frame_ops"):
         env._update_target_position_visualization(env_ids)
 
     target_grasp[:, :3, 3] += target_obj_state[:, :3] - target_obj_T[:, :3, 3]

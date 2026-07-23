@@ -58,7 +58,8 @@ VIDEO="${VIDEO:-1}"
 VIDEO_LENGTH="${VIDEO_LENGTH:-500}"
 NUM_ENVS="${NUM_ENVS:-1}"
 TASK="${TASK:-Isaac-Franka-GOMP-Tea}"
-MODEL_RUN_DIR="${MODEL_RUN_DIR:-$GOMP_DIR/logs/rsl_rl/franka_gomp/2026-07-17_11-17-30_robotiq_8axis_seen_custom_2gpu_2048env_mb2}"
+MODEL_RUN_DIR="${MODEL_RUN_DIR:-$GOMP_DIR/logs/rsl_rl/franka_gomp/2026-07-22_18-14-27_robotiq_independent_goal_mb2_2gpu_1024env_seed123_20000iter}"
+CHECKPOINT="${CHECKPOINT:-$MODEL_RUN_DIR/model_7000.pt}"
 
 if [[ -z "${CHECKPOINT:-}" ]]; then
   if [[ ! -d "$MODEL_RUN_DIR" ]]; then
