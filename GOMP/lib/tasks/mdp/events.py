@@ -102,7 +102,8 @@ def reset_object_target_state(
         asset_cfg: SceneEntityCfg = SceneEntityCfg("object"),
         random_init_xy: bool = True,
         stable_align: bool = True,
-):
+) -> torch.Tensor:
+    """Generate target states and return which environments found collision-free XY targets."""
     asset: RigidObject = env.scene[asset_cfg.name]
     obj_pos = asset.data.root_pos_w - env.scene.env_origins
     obj_quat = asset.data.root_quat_w
@@ -160,9 +161,117 @@ def reset_object_target_state(
         xy_min = env.obj_operate_range["min"]
         xy_max = env.obj_operate_range["max"]
         xy_range_diff = xy_max - xy_min
-        target_obj_xy = xy_min + torch.rand((len(env_ids), 2), device=asset.device) * xy_range_diff
+        target_obj_xy = torch.zeros(
+            (len(env_ids), 2),
+            dtype=obj_pos.dtype,
+            device=asset.device,
+        )
+        target_xy_valid = torch.zeros(
+            len(env_ids),
+            dtype=torch.bool,
+            device=asset.device,
+        )
+
+        if getattr(env, "target_avoid_object_overlap", True):
+            target_bbox = env.object_bboxes[asset_cfg.name][env_ids]
+            target_bbox_xy_min = target_bbox[:, :, :2].min(dim=1).values
+            target_bbox_xy_max = target_bbox[:, :, :2].max(dim=1).values
+            target_bbox_size_xy = target_bbox_xy_max - target_bbox_xy_min
+            # Reserve half of the target object's larger XY side on every side of each
+            # distractor. Rejection sampling over the full operate range then
+            # remains uniform over the range minus these expanded rectangles.
+            target_xy_clearance = 0.5 * target_bbox_size_xy.max(dim=1).values.unsqueeze(1)
+
+            obstacle_xy_min = []
+            obstacle_xy_max = []
+            for object_name in env.scene_object_names:
+                # The primary object A may share its initial XY with the target.
+                # Only the three physical distractors define forbidden regions.
+                if object_name == asset_cfg.name:
+                    continue
+                object_asset: RigidObject = env.scene[object_name]
+                object_root_position = (
+                    object_asset.data.root_pos_w[env_ids]
+                    - env.scene.env_origins[env_ids]
+                )
+                object_root_quat = object_asset.data.root_quat_w[env_ids]
+                object_bbox = env.object_bboxes[object_name][env_ids]
+                object_bbox_quat = object_root_quat.unsqueeze(1).expand(
+                    -1,
+                    object_bbox.shape[1],
+                    -1,
+                )
+                rotated_object_bbox = math_utils.quat_apply(
+                    object_bbox_quat,
+                    object_bbox,
+                )
+                obstacle_xy_min.append(
+                    object_root_position[:, :2]
+                    + rotated_object_bbox[:, :, :2].min(dim=1).values
+                    - target_xy_clearance
+                )
+                obstacle_xy_max.append(
+                    object_root_position[:, :2]
+                    + rotated_object_bbox[:, :, :2].max(dim=1).values
+                    + target_xy_clearance
+                )
+            if obstacle_xy_min:
+                obstacle_xy_min = torch.stack(obstacle_xy_min, dim=1)
+                obstacle_xy_max = torch.stack(obstacle_xy_max, dim=1)
+                max_attempts = int(getattr(env, "target_sample_max_attempts", 128))
+
+                last_candidates = target_obj_xy
+                for _ in range(max_attempts):
+                    last_candidates = (
+                        xy_min
+                        + torch.rand(
+                            (len(env_ids), 2),
+                            dtype=obj_pos.dtype,
+                            device=asset.device,
+                        )
+                        * xy_range_diff
+                    )
+                    candidate_points = last_candidates[:, None, :]
+                    inside_obstacles = (
+                        (candidate_points >= obstacle_xy_min)
+                        & (candidate_points <= obstacle_xy_max)
+                    ).all(dim=2)
+                    accepted = ~target_xy_valid & ~inside_obstacles.any(dim=1)
+                    target_obj_xy[accepted] = last_candidates[accepted]
+                    target_xy_valid |= accepted
+                    if bool(target_xy_valid.all()):
+                        break
+
+                target_obj_xy[~target_xy_valid] = last_candidates[~target_xy_valid]
+            else:
+                target_obj_xy = (
+                    xy_min
+                    + torch.rand(
+                        (len(env_ids), 2),
+                        dtype=obj_pos.dtype,
+                        device=asset.device,
+                    )
+                    * xy_range_diff
+                )
+                target_xy_valid[:] = True
+        else:
+            target_obj_xy = (
+                xy_min
+                + torch.rand(
+                    (len(env_ids), 2),
+                    dtype=obj_pos.dtype,
+                    device=asset.device,
+                )
+                * xy_range_diff
+            )
+            target_xy_valid[:] = True
     else:
         target_obj_xy = env.obj_init_position[env_ids]  # (N, 2)
+        target_xy_valid = torch.ones(
+            len(env_ids),
+            dtype=torch.bool,
+            device=asset.device,
+        )
 
     obj_pcd = env.obj_pcd_from_mesh[env_ids]  # (N, M, 3)
     obj_pcd_tgt = (T[:, :3, :3] @ obj_rotmat @ obj_pcd.permute(0, 2, 1)).permute(0, 2, 1)
@@ -175,6 +284,7 @@ def reset_object_target_state(
 
     target_grasp[:, :3, 3] += target_obj_state[:, :3] - target_obj_T[:, :3, 3]
     env.target_grasp[env_ids] = target_grasp
+    return target_xy_valid
 
 
 def reset_object_init_pose(
@@ -184,6 +294,10 @@ def reset_object_init_pose(
         velocity_range: dict[str, tuple[float, float]],
         asset_cfg: SceneEntityCfg = SceneEntityCfg("object"),
         roll_choices: tuple[float, ...] | None = None,
+        stack_level: int = 0,
+        base_drop_height: float = 0.0,
+        z_clearance: float = 0.02,
+        is_task_object: bool = True,
 ):
     """Reset the asset root state to a random position and velocity uniformly within the given ranges.
 
@@ -202,7 +316,7 @@ def reset_object_init_pose(
     asset: RigidObject = env.scene[asset_cfg.name]
     # get default root state
     # root_states = asset.data.default_root_state[env_ids].clone()
-    root_states = env.obj_init_states[env_ids].clone()
+    root_states = env.object_init_states[asset_cfg.name][env_ids].clone()
 
     # poses
     range_list = [pose_range.get(key, (0.0, 0.0)) for key in ["x", "y", "z", "roll", "pitch", "yaw"]]
@@ -220,11 +334,21 @@ def reset_object_init_pose(
         # A 90-degree roll changes the object's vertical extent. Recompute the
         # root Z from the rotated local bounding-box corners so the object's
         # lowest point remains on the configured table surface.
-        object_bbox = env.obj_bbox[env_ids]
+        object_bbox = env.object_bboxes[asset_cfg.name][env_ids]
         bbox_quat = orientations.unsqueeze(1).expand(-1, object_bbox.shape[1], -1)
         rotated_bbox = math_utils.quat_apply(bbox_quat, object_bbox)
         rotated_min_z = rotated_bbox[:, :, 2].min(dim=1).values
-        positions[:, 2] = env.scene.env_origins[env_ids, 2] + env.table_height - rotated_min_z
+        rotated_max_z = rotated_bbox[:, :, 2].max(dim=1).values
+        if stack_level == 0:
+            object_bottom_z = (
+                env.scene.env_origins[env_ids, 2]
+                + env.table_height
+                + base_drop_height
+            )
+        else:
+            object_bottom_z = env.object_spawn_top_z[env_ids] + z_clearance
+        positions[:, 2] = object_bottom_z - rotated_min_z
+        env.object_spawn_top_z[env_ids] = positions[:, 2] + rotated_max_z
     # velocities
     range_list = [velocity_range.get(key, (0.0, 0.0)) for key in ["x", "y", "z", "roll", "pitch", "yaw"]]
     ranges = torch.tensor(range_list, device=asset.device)
@@ -236,11 +360,147 @@ def reset_object_init_pose(
     asset.write_root_pose_to_sim(torch.cat([positions, orientations], dim=-1), env_ids=env_ids)
     asset.write_root_velocity_to_sim(velocities, env_ids=env_ids)
 
-    # set target object init position for task use
-    env.obj_init_position[env_ids] = positions[:, :2] - env.scene.env_origins[env_ids, :2]
+    if is_task_object:
+        # Only the primary task object controls observations and success buffers.
+        env.obj_init_position[env_ids] = positions[:, :2] - env.scene.env_origins[env_ids, :2]
+        env.obj_manip_success_buffer[env_ids] = 0
+        if hasattr(env, "obj_lift_success_buffer"):
+            env.obj_lift_success_buffer[env_ids] = 0
+
+
+def reset_clutter_scene(
+        env: GOMPRLEnv,
+        env_ids: torch.Tensor,
+        pose_range: dict[str, tuple[float, float]],
+        roll_choices: tuple[float, ...] = (0.0,),
+        base_drop_height: float = 0.03,
+        z_clearance: float = 0.01,
+):
+    """Reset all scene objects together as a collision-free clutter arrangement.
+
+    XY positions and orientations are sampled for the whole scene first.  Each
+    object's rotated JSON bounding box is then compared against the already
+    placed objects.  Objects whose XY footprints overlap are spawned above the
+    highest overlapping object; non-overlapping objects are spawned just above
+    the table.  Physics settling and target generation are handled by
+    :class:`GOMPRLEnv` after this reset event.
+    """
+    if isinstance(env_ids, slice):
+        env_ids = torch.arange(env.num_envs, device=env.device, dtype=torch.long)[env_ids]
+    else:
+        env_ids = torch.as_tensor(env_ids, device=env.device, dtype=torch.long)
+    if env_ids.numel() == 0:
+        return
+    num_reset_envs = len(env_ids)
+    previous_xy_min = []
+    previous_xy_max = []
+    previous_top_z = []
+
+    for object_index, object_name in enumerate(env.scene_object_names):
+        asset: RigidObject = env.scene[object_name]
+        root_states = env.object_init_states[object_name][env_ids].clone()
+
+        range_list = [
+            pose_range.get(key, (0.0, 0.0))
+            for key in ["x", "y", "z", "roll", "pitch", "yaw"]
+        ]
+        ranges = torch.tensor(range_list, dtype=root_states.dtype, device=asset.device)
+        samples = math_utils.sample_uniform(
+            ranges[:, 0],
+            ranges[:, 1],
+            (num_reset_envs, 6),
+            device=asset.device,
+        )
+        if roll_choices:
+            roll_values = torch.tensor(
+                roll_choices,
+                dtype=samples.dtype,
+                device=asset.device,
+            )
+            roll_indices = torch.randint(
+                roll_values.numel(),
+                (num_reset_envs,),
+                device=asset.device,
+            )
+            samples[:, 3] = roll_values[roll_indices]
+
+        positions = (
+            root_states[:, 0:3]
+            + env.scene.env_origins[env_ids]
+            + samples[:, 0:3]
+        )
+        orientation_delta = math_utils.quat_from_euler_xyz(
+            samples[:, 3],
+            samples[:, 4],
+            samples[:, 5],
+        )
+        orientations = math_utils.quat_mul(root_states[:, 3:7], orientation_delta)
+
+        local_bbox = env.object_bboxes[object_name][env_ids]
+        bbox_quat = orientations.unsqueeze(1).expand(-1, local_bbox.shape[1], -1)
+        rotated_bbox = math_utils.quat_apply(bbox_quat, local_bbox)
+        rotated_xy_min = rotated_bbox[:, :, :2].min(dim=1).values
+        rotated_xy_max = rotated_bbox[:, :, :2].max(dim=1).values
+
+        world_xy_min = positions[:, :2] + rotated_xy_min
+        world_xy_max = positions[:, :2] + rotated_xy_max
+        rotated_min_z = rotated_bbox[:, :, 2].min(dim=1).values
+        rotated_max_z = rotated_bbox[:, :, 2].max(dim=1).values
+
+        table_bottom_z = (
+            env.scene.env_origins[env_ids, 2]
+            + env.table_height
+            + base_drop_height
+        )
+        if object_index == 0:
+            object_bottom_z = table_bottom_z
+        else:
+            prior_xy_min = torch.stack(previous_xy_min, dim=1)
+            prior_xy_max = torch.stack(previous_xy_max, dim=1)
+            overlaps = (
+                (world_xy_min.unsqueeze(1) <= prior_xy_max)
+                & (world_xy_max.unsqueeze(1) >= prior_xy_min)
+            ).all(dim=2)
+            prior_tops = torch.stack(previous_top_z, dim=1)
+            support_top = torch.where(
+                overlaps,
+                prior_tops,
+                torch.full_like(prior_tops, -torch.inf),
+            ).max(dim=1).values
+            object_bottom_z = torch.where(
+                overlaps.any(dim=1),
+                support_top + z_clearance,
+                table_bottom_z,
+            )
+
+        positions[:, 2] = object_bottom_z - rotated_min_z
+        object_top_z = positions[:, 2] + rotated_max_z
+
+        zero_velocities = torch.zeros(
+            (num_reset_envs, 6),
+            dtype=root_states.dtype,
+            device=asset.device,
+        )
+        asset.write_root_pose_to_sim(
+            torch.cat([positions, orientations], dim=-1),
+            env_ids=env_ids,
+        )
+        asset.write_root_velocity_to_sim(zero_velocities, env_ids=env_ids)
+
+        previous_xy_min.append(world_xy_min)
+        previous_xy_max.append(world_xy_max)
+        previous_top_z.append(object_top_z)
+
+    env.object_spawn_top_z[env_ids] = torch.stack(previous_top_z, dim=1).max(dim=1).values
     env.obj_manip_success_buffer[env_ids] = 0
     if hasattr(env, "obj_lift_success_buffer"):
         env.obj_lift_success_buffer[env_ids] = 0
+
+    # Keep the previous episode target from becoming active while the objects
+    # settle.  The actual target is generated from A's settled pose later.
+    env.obj_goal_state[env_ids] = 0.0
+    env.obj_goal_state[env_ids, :3] = 1000.0
+    env.obj_goal_state[env_ids, 3] = 1.0
 
 
 def reset_robot_to_default(

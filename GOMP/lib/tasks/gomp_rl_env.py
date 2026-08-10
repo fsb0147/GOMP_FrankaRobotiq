@@ -19,6 +19,9 @@ from lib.tasks.franka.franka_gomp_env_cfg import FrankaGOMPEnv
 from lib.utils.etqdm import etqdm
 
 
+CONFIGURED_TARGET_YAW_COUNT = 20
+
+
 class GOMPRLEnv(ManagerBasedRLEnv):
 
     def __init__(self, cfg: GOMPEnvCfg, render_mode: str | None = None, **kwargs):
@@ -85,6 +88,28 @@ class GOMPRLEnv(ManagerBasedRLEnv):
             "min": torch.tensor(cfg.obj_operate_range[0], device=cfg.sim.device, dtype=torch.float32),
             "max": torch.tensor(cfg.obj_operate_range[1], device=cfg.sim.device, dtype=torch.float32),
         }
+        object_bbox_file = os.environ.get(
+            "GOMP_OBJECT_BBOX_FILE",
+            getattr(cfg, "object_bbox_file", "data/GOMP_USD/seen_custom_bboxes.json"),
+        )
+        if not os.path.isabs(object_bbox_file):
+            object_bbox_file = os.path.join(os.getcwd(), object_bbox_file)
+        object_bbox_file = os.path.realpath(object_bbox_file)
+        with open(object_bbox_file, "r") as stream:
+            bbox_payload = json.load(stream)
+        if bbox_payload.get("units") != "meters":
+            raise ValueError(f"Object bounding boxes must use meters: {object_bbox_file}")
+        self.object_bbox_catalog = {}
+        for bbox_entry in bbox_payload.get("objects", []):
+            for path_key in ("usd_path", "source_usd_path"):
+                usd_path = bbox_entry.get(path_key)
+                if usd_path:
+                    self.object_bbox_catalog[os.path.realpath(usd_path)] = bbox_entry
+        if not self.object_bbox_catalog:
+            raise ValueError(f"No object bounding boxes found in: {object_bbox_file}")
+        self.object_bbox_file = object_bbox_file
+        self.object_asset_specs = cfg.object_asset_specs
+        self.scene_object_names = tuple(self.object_asset_specs)
         self.obj_init_position = torch.zeros((cfg.scene.num_envs, 2), device=cfg.sim.device, dtype=torch.float32)
         self.obj_pcd_from_mesh = torch.zeros((cfg.scene.num_envs, self.num_points, 3),
                                              device=cfg.sim.device,
@@ -95,6 +120,7 @@ class GOMPRLEnv(ManagerBasedRLEnv):
         self.obj_lift_success_buffer = torch.zeros(cfg.scene.num_envs, dtype=torch.int64, device=cfg.sim.device)
         self.success_env = torch.zeros(cfg.scene.num_envs, dtype=torch.bool, device=cfg.sim.device)
         self.obj_bbox = torch.zeros((cfg.scene.num_envs, 8, 3), device=cfg.sim.device, dtype=torch.float32)
+        self.object_spawn_top_z = torch.zeros(cfg.scene.num_envs, device=cfg.sim.device, dtype=torch.float32)
         self.obj_verts_list = []
         self.obj_faces_list = []
         self.obj_verts_counts = []
@@ -104,6 +130,382 @@ class GOMPRLEnv(ManagerBasedRLEnv):
 
         self.previous_ee_state = None
         self.previous_obj_state = None
+
+        settle_default = "1" if len(self.scene_object_names) > 1 else "0"
+        settle_raw = os.environ.get("GOMP_ENABLE_CLUTTER_SETTLING", settle_default)
+        self.clutter_settle_enabled = settle_raw.strip().lower() not in {
+            "0",
+            "false",
+            "no",
+            "off",
+        }
+        self.clutter_settle_lin_vel_threshold = float(
+            os.environ.get("GOMP_CLUTTER_SETTLE_LIN_VEL", "0.02")
+        )
+        self.clutter_settle_ang_vel_threshold = float(
+            os.environ.get("GOMP_CLUTTER_SETTLE_ANG_VEL", "0.10")
+        )
+        self.clutter_settle_stable_frames = int(
+            os.environ.get("GOMP_CLUTTER_SETTLE_STABLE_FRAMES", "15")
+        )
+        self.clutter_settle_max_time = float(
+            os.environ.get("GOMP_CLUTTER_SETTLE_MAX_TIME", "10.0")
+        )
+        self.clutter_drop_tolerance = float(
+            os.environ.get("GOMP_CLUTTER_DROP_TOLERANCE", "0.1")
+        )
+        self.target_avoid_object_overlap = (
+            os.environ.get("GOMP_TARGET_AVOID_OBJECT_OVERLAP", "1")
+            .strip()
+            .lower()
+            not in {"0", "false", "no", "off"}
+        )
+        self.target_sample_max_attempts = int(
+            os.environ.get("GOMP_TARGET_SAMPLE_MAX_ATTEMPTS", "128")
+        )
+        self.print_clutter_settling = (
+            os.environ.get("GOMP_PRINT_CLUTTER_SETTLING", "0") == "1"
+        )
+        if self.clutter_settle_lin_vel_threshold < 0.0:
+            raise ValueError("GOMP_CLUTTER_SETTLE_LIN_VEL must be non-negative")
+        if self.clutter_settle_ang_vel_threshold < 0.0:
+            raise ValueError("GOMP_CLUTTER_SETTLE_ANG_VEL must be non-negative")
+        if self.clutter_settle_stable_frames < 1:
+            raise ValueError("GOMP_CLUTTER_SETTLE_STABLE_FRAMES must be at least 1")
+        if self.clutter_settle_max_time <= 0.0:
+            raise ValueError("GOMP_CLUTTER_SETTLE_MAX_TIME must be positive")
+        if self.clutter_drop_tolerance < 0.0:
+            raise ValueError("GOMP_CLUTTER_DROP_TOLERANCE must be non-negative")
+        if self.target_sample_max_attempts < 1:
+            raise ValueError("GOMP_TARGET_SAMPLE_MAX_ATTEMPTS must be at least 1")
+
+        num_envs = cfg.scene.num_envs
+        buffer_device = cfg.sim.device
+        self.clutter_settling = torch.zeros(
+            num_envs,
+            dtype=torch.bool,
+            device=buffer_device,
+        )
+        self.clutter_stable_physics_frames = torch.zeros(
+            num_envs,
+            dtype=torch.long,
+            device=buffer_device,
+        )
+        self.clutter_settle_physics_steps = torch.zeros(
+            num_envs,
+            dtype=torch.long,
+            device=buffer_device,
+        )
+        self.clutter_resample_count = torch.zeros(
+            num_envs,
+            dtype=torch.long,
+            device=buffer_device,
+        )
+        self.clutter_settle_max_physics_steps = max(
+            1,
+            int(round(self.clutter_settle_max_time / cfg.sim.dt)),
+        )
+        if self.clutter_settle_enabled:
+            print(
+                "[INFO] Clutter settling enabled: "
+                f"linear<{self.clutter_settle_lin_vel_threshold:.3f} m/s, "
+                f"angular<{self.clutter_settle_ang_vel_threshold:.3f} rad/s, "
+                f"stable_frames={self.clutter_settle_stable_frames}, "
+                f"timeout={self.clutter_settle_max_time:.2f}s, "
+                f"drop_tolerance={self.clutter_drop_tolerance:.3f}m"
+            )
+
+    def _env_ids_tensor(self, env_ids) -> torch.Tensor:
+        """Normalize reset environment indices to a device tensor."""
+        if isinstance(env_ids, slice):
+            return torch.arange(
+                self.num_envs,
+                device=self.device,
+                dtype=torch.long,
+            )[env_ids]
+        return torch.as_tensor(env_ids, device=self.device, dtype=torch.long)
+
+    def _mark_clutter_settling(self, env_ids: torch.Tensor):
+        """Start a non-episode physics-settling phase for selected environments."""
+        self.clutter_settling[env_ids] = True
+        self.clutter_stable_physics_frames[env_ids] = 0
+        self.clutter_settle_physics_steps[env_ids] = 0
+        self.clutter_resample_count[env_ids] = 0
+        self.episode_length_buf[env_ids] = 0
+
+    def _finalize_clutter_settling(
+        self,
+        env_ids: torch.Tensor,
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        """Start the official episode from A's settled pose and create its target."""
+        if env_ids.numel() == 0:
+            return env_ids, env_ids
+
+        primary_object: RigidObject = self.scene["object"]
+        self.obj_init_position[env_ids] = (
+            primary_object.data.root_pos_w[env_ids, :2]
+            - self.scene.env_origins[env_ids, :2]
+        )
+
+        from lib.tasks.mdp.events import reset_object_target_state
+
+        target_valid = reset_object_target_state(
+            self,
+            env_ids,
+            random_init_xy=True,
+            stable_align=True,
+        )
+        target_resample_env_ids = env_ids[~target_valid]
+        env_ids = env_ids[target_valid]
+        if target_resample_env_ids.numel() > 0:
+            self._resample_unstable_clutter(target_resample_env_ids)
+            if self.print_clutter_settling:
+                print(
+                    "[INFO] Resampled clutter after target-overlap rejection "
+                    f"failed for {target_resample_env_ids.numel()} environment(s)."
+                )
+        if env_ids.numel() == 0:
+            return env_ids, target_resample_env_ids
+
+        self.obj_manip_success_buffer[env_ids] = 0
+        if hasattr(self, "obj_lift_success_buffer"):
+            self.obj_lift_success_buffer[env_ids] = 0
+        if hasattr(self, "sticky_mgr"):
+            self.sticky_mgr.active_idx[env_ids] = 0
+            self.sticky_mgr.prev_best_dist[env_ids] = 999.0
+
+        # Remove all manager state accumulated while physics was settling.
+        self.observation_manager.reset(env_ids)
+        self.action_manager.reset(env_ids)
+        self.reward_manager.reset(env_ids)
+        self.termination_manager.reset(env_ids)
+        self.episode_length_buf[env_ids] = 0
+        self.clutter_settling[env_ids] = False
+        self.clutter_stable_physics_frames[env_ids] = 0
+        self.clutter_settle_physics_steps[env_ids] = 0
+        return env_ids, target_resample_env_ids
+
+    def _resample_unstable_clutter(self, env_ids: torch.Tensor):
+        """Resample invalid or timed-out clutter without ending an episode."""
+        if env_ids.numel() == 0:
+            return
+        reset_cfg = self.event_manager.get_term_cfg("reset_clutter_scene")
+        reset_cfg.func(self, env_ids, **reset_cfg.params)
+        self.clutter_stable_physics_frames[env_ids] = 0
+        self.clutter_settle_physics_steps[env_ids] = 0
+        self.clutter_resample_count[env_ids] += 1
+        self.episode_length_buf[env_ids] = 0
+        if self.print_clutter_settling:
+            print(
+                "[INFO] Resampled invalid or unsettled clutter for "
+                f"{env_ids.numel()} environment(s)."
+            )
+
+    def _clutter_scene_status(
+        self,
+        env_ids: torch.Tensor,
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        """Return per-environment scene validity and dropped-object status."""
+        valid = torch.ones(len(env_ids), dtype=torch.bool, device=self.device)
+        dropped = torch.zeros(len(env_ids), dtype=torch.bool, device=self.device)
+        xy_min = self.obj_operate_range["min"] - 1.0e-3
+        xy_max = self.obj_operate_range["max"] + 1.0e-3
+        minimum_bottom_z = self.table_height - self.clutter_drop_tolerance
+
+        for object_name in self.scene_object_names:
+            object_asset: RigidObject = self.scene[object_name]
+            root_position = (
+                object_asset.data.root_pos_w[env_ids]
+                - self.scene.env_origins[env_ids]
+            )
+            root_quat = object_asset.data.root_quat_w[env_ids]
+            local_bbox = self.object_bboxes[object_name][env_ids]
+            bbox_quat = root_quat.unsqueeze(1).expand(-1, local_bbox.shape[1], -1)
+            rotated_bbox = math_utils.quat_apply(bbox_quat, local_bbox)
+            object_bottom_z = (
+                root_position[:, 2] + rotated_bbox[:, :, 2].min(dim=1).values
+            )
+            root_inside_xy = (
+                (root_position[:, :2] >= xy_min)
+                & (root_position[:, :2] <= xy_max)
+            ).all(dim=1)
+            object_dropped = object_bottom_z < minimum_bottom_z
+            dropped |= object_dropped
+            valid &= ~object_dropped & root_inside_xy
+
+        return valid, dropped
+
+    def _advance_clutter_settling(self, env_ids: torch.Tensor) -> bool:
+        """Update stability counters after one policy-rate physics step."""
+        if env_ids.numel() == 0:
+            return False
+
+        max_linear_speed = torch.zeros(
+            len(env_ids),
+            dtype=torch.float32,
+            device=self.device,
+        )
+        max_angular_speed = torch.zeros_like(max_linear_speed)
+        for object_name in self.scene_object_names:
+            object_asset: RigidObject = self.scene[object_name]
+            linear_speed = torch.linalg.vector_norm(
+                object_asset.data.root_lin_vel_w[env_ids],
+                dim=1,
+            )
+            angular_speed = torch.linalg.vector_norm(
+                object_asset.data.root_ang_vel_w[env_ids],
+                dim=1,
+            )
+            max_linear_speed = torch.maximum(max_linear_speed, linear_speed)
+            max_angular_speed = torch.maximum(max_angular_speed, angular_speed)
+
+        stable_now = (
+            (max_linear_speed < self.clutter_settle_lin_vel_threshold)
+            & (max_angular_speed < self.clutter_settle_ang_vel_threshold)
+        )
+        physics_frames = int(self.cfg.decimation)
+        self.clutter_stable_physics_frames[env_ids] = torch.where(
+            stable_now,
+            self.clutter_stable_physics_frames[env_ids] + physics_frames,
+            torch.zeros_like(self.clutter_stable_physics_frames[env_ids]),
+        )
+        self.clutter_settle_physics_steps[env_ids] += physics_frames
+
+        stable_long_enough = (
+            self.clutter_stable_physics_frames[env_ids]
+            >= self.clutter_settle_stable_frames
+        )
+        scene_valid, dropped_object = self._clutter_scene_status(env_ids)
+        settled_mask = stable_long_enough & scene_valid
+        invalid_stable_mask = stable_long_enough & ~scene_valid & ~dropped_object
+        settled_env_ids = env_ids[settled_mask]
+        finalized_env_ids = settled_env_ids[:0]
+        target_resample_env_ids = settled_env_ids[:0]
+        if settled_env_ids.numel() > 0:
+            finalized_env_ids, target_resample_env_ids = (
+                self._finalize_clutter_settling(settled_env_ids)
+            )
+
+        timeout_mask = (
+            dropped_object
+            | invalid_stable_mask
+            | (
+                ~dropped_object
+                & ~stable_long_enough
+                & (
+                    self.clutter_settle_physics_steps[env_ids]
+                    >= self.clutter_settle_max_physics_steps
+                )
+            )
+        )
+        timeout_env_ids = env_ids[timeout_mask]
+        if timeout_env_ids.numel() > 0:
+            dropped_env_count = int(dropped_object[timeout_mask].sum().item())
+            if dropped_env_count > 0 and self.print_clutter_settling:
+                print(
+                    "[INFO] Detected object(s) below the tabletop in "
+                    f"{dropped_env_count} environment(s); resampling immediately."
+                )
+            self._resample_unstable_clutter(timeout_env_ids)
+        if finalized_env_ids.numel() > 0:
+            if self.print_clutter_settling:
+                print(
+                    "[INFO] Clutter settled and target generated for "
+                    f"{finalized_env_ids.numel()} environment(s)."
+                )
+
+        return bool(
+            finalized_env_ids.numel() > 0
+            or target_resample_env_ids.numel() > 0
+            or timeout_env_ids.numel() > 0
+        )
+
+    def _reset_idx(self, env_ids):
+        """Reset assets, then defer target creation until clutter has settled."""
+        super()._reset_idx(env_ids)
+        env_ids = self._env_ids_tensor(env_ids)
+        if self.clutter_settle_enabled:
+            self._mark_clutter_settling(env_ids)
+        else:
+            self._finalize_clutter_settling(env_ids)
+
+    def step(self, action: torch.Tensor):
+        """Mask policy actions and episode accounting while clutter settles."""
+        settling_before_step = self.clutter_settling.clone()
+        if torch.any(settling_before_step):
+            action = action.clone()
+            action[settling_before_step] = 0.0
+
+        observations, rewards, terminated, time_outs, extras = super().step(action)
+
+        advance_env_ids = torch.nonzero(
+            settling_before_step & self.clutter_settling,
+            as_tuple=False,
+        ).squeeze(-1)
+        settling_state_changed = self._advance_clutter_settling(advance_env_ids)
+
+        if torch.any(settling_before_step):
+            rewards[settling_before_step] = 0.0
+            terminated[settling_before_step] = False
+            time_outs[settling_before_step] = False
+            self.reward_buf[settling_before_step] = 0.0
+            self.reset_buf[settling_before_step] = False
+            self.reset_terminated[settling_before_step] = False
+            self.reset_time_outs[settling_before_step] = False
+            self.episode_length_buf[settling_before_step] = 0
+
+        # Target generation or timeout resampling happened after the base class
+        # computed observations, so refresh them before returning to the policy.
+        if settling_state_changed:
+            observations = self.observation_manager.compute(update_history=True)
+            self.obs_buf = observations
+
+        return observations, rewards, terminated, time_outs, extras
+
+    def _object_bboxes_from_json(self, object_name: str) -> torch.Tensor:
+        """Return one scaled local-space bounding box per environment."""
+        asset_specs = self.object_asset_specs[object_name]
+        object_bboxes = []
+        for env_id in range(self.num_envs):
+            asset_spec = asset_specs[env_id % len(asset_specs)]
+            usd_path = os.path.realpath(asset_spec["usd_path"])
+            if usd_path not in self.object_bbox_catalog:
+                raise KeyError(
+                    f"No bounding box for {usd_path!r} in {self.object_bbox_file}"
+                )
+            bbox_entry = self.object_bbox_catalog[usd_path]
+            bbox = bbox_entry["bbox"]
+            catalog_scale = bbox_entry.get("scale") or [1.0, 1.0, 1.0]
+            asset_scale = asset_spec.get("scale") or [1.0, 1.0, 1.0]
+            scale_ratio = [
+                float(asset_scale[axis]) / float(catalog_scale[axis])
+                for axis in range(3)
+            ]
+            minimum = [
+                float(bbox["min"][axis]) * scale_ratio[axis]
+                for axis in range(3)
+            ]
+            maximum = [
+                float(bbox["max"][axis]) * scale_ratio[axis]
+                for axis in range(3)
+            ]
+            object_bboxes.append(
+                torch.tensor(
+                    [
+                        [minimum[0], minimum[1], minimum[2]],
+                        [maximum[0], minimum[1], minimum[2]],
+                        [maximum[0], maximum[1], minimum[2]],
+                        [minimum[0], maximum[1], minimum[2]],
+                        [minimum[0], minimum[1], maximum[2]],
+                        [maximum[0], minimum[1], maximum[2]],
+                        [maximum[0], maximum[1], maximum[2]],
+                        [minimum[0], maximum[1], maximum[2]],
+                    ],
+                    dtype=torch.float32,
+                    device=self.device,
+                )
+            )
+        return torch.stack(object_bboxes, dim=0)
 
     def _load_target_pose_config(self, cfg: GOMPEnvCfg):
         """Load one world-frame target orientation for every spawned object."""
@@ -224,7 +626,7 @@ class GOMPRLEnv(ManagerBasedRLEnv):
         """Create non-physical RGB frames that track the target poses."""
         self._target_frame_ops = []
         env_origins = self.scene.env_origins.detach().cpu().tolist()
-        num_target_frames = 8 if self.configured_target_quat is not None else 1
+        num_target_frames = CONFIGURED_TARGET_YAW_COUNT if self.configured_target_quat is not None else 1
         axis_length = 0.08
         axis_width = 0.006
         axes = (
@@ -468,11 +870,25 @@ class GOMPRLEnv(ManagerBasedRLEnv):
         self.obj_init_states = torch.stack(object_init_state, dim=0)  # (num_envs, 13)
         self.obj_pcd_from_mesh = torch.stack(obj_pcd_from_mesh, dim=0)  # (num_envs, 512, 3)
         self.obj_pcd_for_grasp = torch.stack(obj_pcd_for_grasp, dim=0)  # (num_envs, 1000, 3)
-        self.obj_bbox = torch.stack(obj_bbox, dim=0)  # (num_envs, 8, 3)
         self.obj_verts_list = verts_list
         self.obj_faces_list = faces_list
         self.obj_verts_counts = [v.shape[0] if v is not None else 0 for v in verts_list]
         self.obj_faces_counts = [f.shape[0] if f is not None else 0 for f in faces_list]
+
+        # Read the persisted local bounding boxes rather than inferring spacing
+        # from fixed height offsets. Runtime random scale is applied here.
+        self.object_init_states = {}
+        self.object_bboxes = {}
+        for object_name in self.scene_object_names:
+            object_asset: RigidObject = self.scene[object_name]
+            self.object_init_states[object_name] = object_asset.data.default_root_state.clone()
+            self.object_bboxes[object_name] = self._object_bboxes_from_json(object_name)
+        self.obj_init_states = self.object_init_states["object"]
+        self.obj_bbox = self.object_bboxes["object"]
+        print(
+            f"[INFO] Loaded local bounding boxes for {len(self.scene_object_names)} scene object(s) "
+            f"from {self.object_bbox_file}"
+        )
 
     def _setup_material_buckets(self, cfg):
         """Sample a small set of materials used to randomize friction on reset."""
@@ -706,7 +1122,7 @@ class GOMPRLEnv(ManagerBasedRLEnv):
 
     def _preprocess_auto_target(self, cfg: GOMPEnvCfg):
         if self.configured_target_quat is not None:
-            num_yaw_targets = 8
+            num_yaw_targets = CONFIGURED_TARGET_YAW_COUNT
             base_rotmat = math_utils.matrix_from_quat(self.configured_target_quat)
             yaw_angles = (
                 torch.arange(num_yaw_targets, dtype=torch.float32, device=self.device)
@@ -726,8 +1142,8 @@ class GOMPRLEnv(ManagerBasedRLEnv):
             yaw_rotmat[:, 2, 2] = 1.0
 
             # Left multiplication rotates the configured world-frame orientation
-            # around the table/world Z axis at 45-degree intervals.
-            target_rotmat = yaw_rotmat.unsqueeze(0) @ base_rotmat.unsqueeze(1)  # (N, 8, 3, 3)
+            # uniformly around the table/world Z axis.
+            target_rotmat = yaw_rotmat.unsqueeze(0) @ base_rotmat.unsqueeze(1)  # (N, 20, 3, 3)
             obj_pcd_target = (
                 target_rotmat @ self.obj_pcd_from_mesh.unsqueeze(1).transpose(2, 3)
             ).transpose(2, 3)
@@ -742,8 +1158,8 @@ class GOMPRLEnv(ManagerBasedRLEnv):
                 target_rotmat.reshape(-1, 3, 3)
             ).reshape(self.num_envs, num_yaw_targets, 4)
             # Auto rewards and success checks consume this candidate set. A configured
-            # base pose expands into eight exact goals around the table Z axis.
-            self.auto_grasp_targets = torch.cat([target_xyz, target_quat], dim=2)  # (N, 8, 7)
+            # base pose expands into fixed, evenly spaced goals around the table Z axis.
+            self.auto_grasp_targets = torch.cat([target_xyz, target_quat], dim=2)  # (N, 20, 7)
             self.sticky_mgr = StickyTargetManager(
                 num_envs=self.num_envs,
                 num_goals=num_yaw_targets,

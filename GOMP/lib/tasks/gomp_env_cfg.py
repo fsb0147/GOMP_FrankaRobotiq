@@ -34,6 +34,11 @@ class GeneralManipSceneCfg(InteractiveSceneCfg):
     ee_frame: FrameTransformerCfg = MISSING
     # target object: will be populated by agent env cfg
     object: RigidObjectCfg | DeformableObjectCfg = MISSING
+    # Additional dynamic objects used as physical distractors. The policy,
+    # rewards, and termination terms continue to track ``object``.
+    object_1: RigidObjectCfg | None = None
+    object_2: RigidObjectCfg | None = None
+    object_3: RigidObjectCfg | None = None
 
     # Table
     # table = AssetBaseCfg(
@@ -246,31 +251,21 @@ class EventAutoCfg():
         },
     )
 
-    reset_object_init_pose = EventTerm(
-        func=mdp.reset_object_init_pose,
+    reset_clutter_scene = EventTerm(
+        func=mdp.reset_clutter_scene,
         mode="reset",
         params={
             "pose_range": {
-                "x": (-0.1, 0.1),
-                "y": (-0.25, 0.25),
+                "x": (-0.25, 0.2),
+                "y": (-0.15, 0.6),
                 "z": (0.0, 0.0),
                 # "roll": (-math.pi, math.pi),
                 # "pitch": (-math.pi, math.pi),
                 "yaw": (-math.pi, math.pi),
             },
             "roll_choices": (0.0, math.pi / 2, math.pi, -math.pi / 2),
-            "velocity_range": {},
-            "asset_cfg": SceneEntityCfg("object", body_names="Object"),
-        },
-    )
-
-    reset_object_target_state = EventTerm(
-        func=mdp.reset_object_target_state,
-        mode="reset",
-        params={
-            "asset_cfg": SceneEntityCfg("object"),
-            "random_init_xy": True,
-            "stable_align": True,
+            "base_drop_height": 0.03,
+            "z_clearance": 0.01,
         },
     )
 
@@ -331,6 +326,7 @@ class GOMPEnvCfg(ManagerBasedRLEnvCfg):
     curriculum: CurriculumAutoCfg = CurriculumAutoCfg()
 
     object_file: str = "data/GOMP_USD/seen.json"
+    object_bbox_file: str = "data/GOMP_USD/seen_custom_bboxes.json"
     target_pose_file: str | None = None
     use_robot: str = "isaac_franka"  # "isaac_franka" | "custom_franka"
     max_pos: float = 0.06
@@ -340,7 +336,7 @@ class GOMPEnvCfg(ManagerBasedRLEnvCfg):
         [-0.3, -torch.pi / 6, -0.2, -2.7432, -0.3335, 1.5269, -torch.pi / 2, 0.0, 0.0],
         [0.3, -torch.pi / 12, 0.2, -1.5237, 0.3335, 2.5744, torch.pi / 2, 0.0, 0.0],
     ]
-    obj_operate_range: List[List[float]] = [[0.4, -0.25], [0.6, 0.25]]
+    obj_operate_range: List[List[float]] = [[0.2, -0.25], [0.8, 0.6]]
     obj_default_height: float = 0.2  # default height to init object above table before computing z axis
     obj_begin_x: float = 0.5
     num_points: int = 512

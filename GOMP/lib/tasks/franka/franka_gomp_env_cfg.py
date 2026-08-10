@@ -29,6 +29,7 @@ from lib.tasks.gomp_stu_env_cfg import GOMPStuEnvCfg, GOMPStuUnseenEnvCfg
 
 import os
 import json
+import copy
 import torch
 import math
 import numpy as np
@@ -524,6 +525,76 @@ class FrankaGOMPEnv(GOMPEnvCfg):
                 pos=(self.obj_begin_x, 0.0, self.obj_default_height),
                 rot=[1, 0, 0, 0]),
         )
+        self.object_asset_specs = {
+            "object": [
+                {
+                    "usd_path": asset_cfg.usd_path,
+                    "scale": list(asset_cfg.scale or (1.0, 1.0, 1.0)),
+                }
+                for asset_cfg in assets_cfg
+            ]
+        }
+
+        num_scene_objects = int(os.environ.get("GOMP_NUM_SCENE_OBJECTS", "4"))
+        if not 1 <= num_scene_objects <= 4:
+            raise ValueError(
+                f"GOMP_NUM_SCENE_OBJECTS must be between 1 and 4, got {num_scene_objects}"
+            )
+        self.num_scene_objects = num_scene_objects
+        object_drop_height = float(os.environ.get("GOMP_OBJECT_DROP_HEIGHT", "0.03"))
+        if object_drop_height < 0.0:
+            raise ValueError(
+                f"GOMP_OBJECT_DROP_HEIGHT must be non-negative, got {object_drop_height}"
+            )
+        stack_clearance = float(os.environ.get("GOMP_OBJECT_STACK_CLEARANCE", "0.01"))
+        if stack_clearance < 0.0:
+            raise ValueError(
+                f"GOMP_OBJECT_STACK_CLEARANCE must be non-negative, got {stack_clearance}"
+            )
+        self.events.reset_clutter_scene.params.update(
+            {
+                "base_drop_height": object_drop_height,
+                "z_clearance": stack_clearance,
+            }
+        )
+
+        # Spawn additional custom objects in every environment. Rotating
+        # the deterministic asset list makes neighboring objects use different
+        # entries from the same custom object set while keeping the primary
+        # object/cache mapping unchanged.
+        distractor_assets = assets_cfg[:len(meta_data)]
+        for object_index in range(1, num_scene_objects):
+            rotated_assets = (
+                distractor_assets[object_index:]
+                + distractor_assets[:object_index]
+            )
+            distractor_cfg = RigidObjectCfg(
+                prim_path=f"/World/envs/env_.*/Object_{object_index}",
+                spawn=sim_utils.MultiAssetSpawnerCfg(
+                    assets_cfg=copy.deepcopy(rotated_assets),
+                    collision_props=sim_utils.CollisionPropertiesCfg(collision_enabled=True),
+                    random_choice=False,
+                    semantic_tags=[("class", "distractor_object")],
+                ),
+                init_state=RigidObjectCfg.InitialStateCfg(
+                    pos=(
+                        self.obj_begin_x,
+                        0.0,
+                        self.obj_default_height + 0.2 * object_index,
+                    ),
+                    rot=[1, 0, 0, 0],
+                ),
+            )
+            setattr(self.scene, f"object_{object_index}", distractor_cfg)
+            self.object_asset_specs[f"object_{object_index}"] = [
+                {
+                    "usd_path": asset_cfg.usd_path,
+                    "scale": list(asset_cfg.scale or (1.0, 1.0, 1.0)),
+                }
+                for asset_cfg in rotated_assets
+            ]
+        for object_index in range(num_scene_objects, 4):
+            setattr(self.scene, f"object_{object_index}", None)
 
     def __post_init__(self):
         # post init of parent

@@ -81,6 +81,7 @@ import os
 import time
 import torch
 from PIL import Image
+from pxr import Gf, UsdGeom
 
 os.environ.setdefault("NVDR_DEVICE", args_cli.nvdr_device)
 
@@ -96,6 +97,7 @@ from isaaclab.envs import (
 )
 from isaaclab.utils.assets import retrieve_file_path
 from isaaclab.utils.dict import print_dict
+import isaaclab.utils.math as math_utils
 from isaaclab.utils.pretrained_checkpoint import get_published_pretrained_checkpoint
 from isaaclab_rl.rsl_rl import RslRlBaseRunnerCfg, RslRlVecEnvWrapper, export_policy_as_jit, export_policy_as_onnx
 
@@ -179,6 +181,73 @@ def _extract_sensor_rgb_frames(env_unwrapped, sensor_name: str, num_envs: int) -
     if rgb is None:
         return []
     return _extract_env_frames(rgb, num_envs)
+
+
+_PRIMARY_OBJECT_BOX_EDGES = (
+    (0, 1),
+    (1, 2),
+    (2, 3),
+    (3, 0),
+    (4, 5),
+    (5, 6),
+    (6, 7),
+    (7, 4),
+    (0, 4),
+    (1, 5),
+    (2, 6),
+    (3, 7),
+)
+
+
+def _create_primary_object_box_visualization(env_unwrapped):
+    """Create inference-only yellow wireframes for the primary task object."""
+    point_attrs = []
+    for env_id in range(env_unwrapped.num_envs):
+        curve = UsdGeom.BasisCurves.Define(
+            env_unwrapped.scene.stage,
+            f"/Visuals/GOMPPrimaryObjectBox/env_{env_id}",
+        )
+        curve.CreateTypeAttr(UsdGeom.Tokens.linear)
+        curve.CreateWrapAttr(UsdGeom.Tokens.nonperiodic)
+        curve.CreateCurveVertexCountsAttr([2] * len(_PRIMARY_OBJECT_BOX_EDGES))
+        points_attr = curve.CreatePointsAttr(
+            [Gf.Vec3f(0.0, 0.0, 0.0)] * (2 * len(_PRIMARY_OBJECT_BOX_EDGES))
+        )
+        curve.CreateWidthsAttr([0.008])
+        curve.SetWidthsInterpolation(UsdGeom.Tokens.constant)
+        curve.CreateDisplayColorPrimvar(UsdGeom.Tokens.constant).Set(
+            [Gf.Vec3f(1.0, 0.85, 0.05)]
+        )
+        point_attrs.append(points_attr)
+    print(
+        f"[INFO] Visualizing a yellow bounding box around the primary object "
+        f"in {env_unwrapped.num_envs} environment(s)."
+    )
+    return point_attrs
+
+
+def _update_primary_object_box_visualization(env_unwrapped, point_attrs):
+    """Move inference-only wireframes with the primary task object."""
+    primary_object = env_unwrapped.scene["object"]
+    root_positions = primary_object.data.root_pos_w
+    root_quaternions = primary_object.data.root_quat_w
+    local_bboxes = env_unwrapped.object_bboxes["object"]
+    bbox_quaternions = root_quaternions.unsqueeze(1).expand(
+        -1,
+        local_bboxes.shape[1],
+        -1,
+    )
+    world_corners = (
+        math_utils.quat_apply(bbox_quaternions, local_bboxes)
+        + root_positions.unsqueeze(1)
+    ).detach().cpu().tolist()
+
+    for points_attr, corners in zip(point_attrs, world_corners):
+        edge_points = []
+        for start_index, end_index in _PRIMARY_OBJECT_BOX_EDGES:
+            edge_points.append(Gf.Vec3f(*corners[start_index]))
+            edge_points.append(Gf.Vec3f(*corners[end_index]))
+        points_attr.Set(edge_points)
 
 
 @hydra_task_config(args_cli.task, args_cli.agent)
@@ -305,6 +374,22 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
     if should_reset_hidden_state:
         policy_nn.reset()
 
+    visualize_primary_object_box = (
+        os.environ.get("GOMP_VISUALIZE_PRIMARY_OBJECT_BOX", "1")
+        .strip()
+        .lower()
+        not in {"0", "false", "no", "off"}
+    )
+    primary_object_box_point_attrs = None
+    if visualize_primary_object_box:
+        primary_object_box_point_attrs = _create_primary_object_box_visualization(
+            env.unwrapped
+        )
+        _update_primary_object_box_visualization(
+            env.unwrapped,
+            primary_object_box_point_attrs,
+        )
+
     timestep = 0
     debug_actions = os.environ.get("GOMP_DEBUG_ACTIONS", "0") == "1"
     debug_every = max(1, int(os.environ.get("GOMP_DEBUG_EVERY", "100")))
@@ -349,19 +434,35 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
             if hasattr(runner.alg.policy, "use_action_chunk") and runner.alg.policy.use_action_chunk:
                 assert False, "Action chunking is currently not supported in the play script."
             else:
+                settling_before_step = getattr(
+                    env.unwrapped,
+                    "clutter_settling",
+                    torch.zeros(env.num_envs, dtype=torch.bool, device=env.device),
+                ).clone()
+                active_before_step = ~settling_before_step
                 # d at the current (pre-step) state. If this step terminates successfully, this is the
                 # terminal-state d for that episode (avoids reading post-reset state after env.step()).
                 d_pre_step = mdp.get_grasp_implicit_dist(env.unwrapped, planar=True, ignore_translation=True)
 
                 # Capture d at the beginning of each episode (before the first action of that episode).
-                start_mask = (total_buffer < test_time) & (episode_step_buffer == 0)
+                start_mask = (
+                    (total_buffer < test_time)
+                    & (episode_step_buffer == 0)
+                    & active_before_step
+                )
                 if torch.any(start_mask):
                     episode_start_d_buffer[start_mask] = d_pre_step[start_mask]
                 obs, _, dones, extras = env.step(actions)
+                if primary_object_box_point_attrs is not None:
+                    _update_primary_object_box_visualization(
+                        env.unwrapped,
+                        primary_object_box_point_attrs,
+                    )
                 if should_reset_hidden_state:
                     policy_nn.reset(dones.bool().view(-1))
                 # print(extras["log"]["Episode_Termination/object_manip_success"])
-                count_mask = total_buffer < test_time
+                # Settling steps are physics initialization, not episode steps.
+                count_mask = (total_buffer < test_time) & active_before_step
                 episode_step_buffer[count_mask] += 1
                 done_mask = count_mask & dones.bool()
                 termination_manager = env.unwrapped.termination_manager
