@@ -364,10 +364,22 @@ class GeneralManipBackbone(nn.Module):
         return goal_pose_embed
 
     def forward(self, obs):
-        _, icp_embed = self.icp_net(
+        hand_context = {"hand_state": obs["robot_state"]["ee_state"]}
+        _, target_embed = self.icp_net(
             obs["object_state"]["object_pcd"],
-            {"hand_state": obs["robot_state"]["ee_state"]},
+            hand_context,
         )  # [N, 17, 128]
+        _, environment_embed = self.icp_net(
+            obs["object_state"]["environment_pcd"],
+            hand_context,
+        )  # [N, 17, 128]
+
+        target_tokens = target_embed[:, 1:, :]
+        environment_tokens = environment_embed[:, 1:, :]
+        scene_embed = torch.cat(
+            [target_embed[:, :1, :], target_tokens, environment_tokens],
+            dim=1,
+        )  # [N, 33, 128]
 
         if self.auto_target:
             encoder_input_dict = {
@@ -375,14 +387,14 @@ class GeneralManipBackbone(nn.Module):
                 "robot_state": obs["robot_state"]["joint_state"].flatten(1, 2),
             }  # [N, M]
             if self.use_goal_embed:
-                goal_pose_embed = self.goal_pose_embedding(icp_embed[:, 1:, :])  # [N, 16, 128]
+                goal_pose_embed = self.goal_pose_embedding(target_tokens)  # [N, 128]
                 encoder_input_dict["object_goal_embed"] = goal_pose_embed  # [N, M]
             if self.input_position:
                 encoder_input_dict["object_init_position"] = obs["object_state"]["object_init_position"]
-            icp_embed_query = self.state_encoder(icp_embed, encoder_input_dict)
+            icp_embed_query = self.state_encoder(scene_embed, encoder_input_dict)
         else:
             icp_embed_query = self.state_encoder(
-                icp_embed, {
+                scene_embed, {
                     "object_goal": obs["object_state"]["object_goal"],
                     "last_action": obs["robot_state"]["last_action"],
                     "robot_state": obs["robot_state"]["joint_state"].flatten(1, 2),
@@ -391,8 +403,10 @@ class GeneralManipBackbone(nn.Module):
         features = self.mlp1(torch.cat([features, obs["robot_state"]["last_action"]], dim=-1))  # [N, 128]
         backbone_td = {
             "features": features,
-            "icp_embed": icp_embed,
-            "z_g": icp_embed[:, 1:, :].mean(dim=1),  # coarse object latent for contrastive use
+            # Keep these target-only for compatibility with the existing
+            # teacher-student distillation targets.
+            "icp_embed": target_embed,
+            "z_g": target_tokens.mean(dim=1),  # coarse target-object latent for contrastive use
         }
 
         obs["backbone"] = TensorDict(backbone_td, batch_size=features.shape[0])

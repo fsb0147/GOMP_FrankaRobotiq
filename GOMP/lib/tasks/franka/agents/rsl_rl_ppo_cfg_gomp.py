@@ -54,6 +54,7 @@ class FrankaGOMPRslRlPpoActorCriticCfg(RslRlPpoActorCriticCfg):
         ],
         "fix": {
             "object_pcd": ((0.5, 0.0, 0.15), (0.4, 0.4, 0.4)),
+            "environment_pcd": ((0.5, 0.0, 0.15), (0.4, 0.4, 0.4)),
             # "object_pcd": ((0.5, 0.0, 0.137), (0.4, 0.4, 0.4)),
             "ee_state": ((0.5, 0.0, 0.15, 0, 0, 0, 0, 0, 0), (0.4, 0.4, 0.4, 1, 1, 1, 1, 1, 1)),
         },

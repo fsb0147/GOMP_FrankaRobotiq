@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import os
 import torch
 import torch.nn.functional as F
 from typing import TYPE_CHECKING, List, Optional, Sequence
@@ -168,6 +169,114 @@ def object_pcd(
         obj_pcd_world = obj_pcd_world[batch_idx, idx, :]  # [B, n_points, 3]
 
     return obj_pcd_world  # (num_envs, N, 3)
+
+
+def environment_pcd(
+    env: GOMPRLEnv,
+    num_env_points: int = 512,
+) -> torch.Tensor:
+    """Return nearby distractor surface points in the environment frame.
+
+    Point clouds from all configured distractors are transformed from their
+    rigid-object local frames, merged, and cropped to the points nearest to the
+    target-object center. The returned shape is always
+    ``(num_envs, num_env_points, 3)``.
+    """
+    distractor_clouds = []
+    for object_name in env.distractor_object_names:
+        object_asset: RigidObject = env.scene[object_name]
+        object_pcd_local = env.object_pcd_from_mesh[object_name]
+        object_pos = object_asset.data.root_pos_w - env.scene.env_origins
+        object_quat = object_asset.data.root_quat_w
+        object_quat = object_quat.unsqueeze(1).repeat(1, object_pcd_local.shape[1], 1)
+        object_pcd_env = math_utils.quat_apply(object_quat, object_pcd_local)
+        object_pcd_env = object_pcd_env + object_pos.unsqueeze(1)
+        distractor_clouds.append(object_pcd_env)
+
+    if not distractor_clouds:
+        return torch.zeros(
+            (env.num_envs, num_env_points, 3),
+            dtype=torch.float32,
+            device=env.device,
+        )
+
+    candidates = torch.cat(distractor_clouds, dim=1)
+    if candidates.shape[1] < num_env_points:
+        repeat_count = (num_env_points + candidates.shape[1] - 1) // candidates.shape[1]
+        candidates = candidates.repeat(1, repeat_count, 1)
+
+    target_object: RigidObject = env.scene["object"]
+    target_center = target_object.data.root_pos_w - env.scene.env_origins
+    squared_distance = torch.sum((candidates - target_center.unsqueeze(1))**2, dim=-1)
+    nearest_indices = torch.topk(
+        squared_distance,
+        k=num_env_points,
+        dim=1,
+        largest=False,
+    ).indices
+    batch_indices = torch.arange(env.num_envs, device=env.device).unsqueeze(1)
+    selected_points = candidates[batch_indices, nearest_indices]
+    _debug_environment_pcd(env, selected_points)
+    return selected_points
+
+
+def _debug_environment_pcd(env: GOMPRLEnv, environment_points: torch.Tensor) -> None:
+    """Optionally print and draw one environment's sampled point cloud.
+
+    Enable with ``GOMP_DEBUG_ENV_PCD=1``. Debug drawing uses world-frame
+    coordinates because Isaac Sim's debug-draw interface operates globally.
+    """
+    if os.getenv("GOMP_DEBUG_ENV_PCD", "0").lower() not in ("1", "true", "yes", "on"):
+        return
+
+    sample_index = getattr(env, "_environment_pcd_debug_sample", 0) + 1
+    env._environment_pcd_debug_sample = sample_index
+    every = max(int(os.getenv("GOMP_DEBUG_ENV_PCD_EVERY", "1")), 1)
+    if (sample_index - 1) % every != 0:
+        return
+
+    env_id = int(os.getenv("GOMP_DEBUG_ENV_PCD_ENV_ID", "0"))
+    env_id = min(max(env_id, 0), environment_points.shape[0] - 1)
+    points_env = environment_points[env_id].detach()
+    xyz_min = points_env.amin(dim=0).cpu().tolist()
+    xyz_max = points_env.amax(dim=0).cpu().tolist()
+    print(
+        f"[ENV_PCD_DEBUG] sample={sample_index} env={env_id} "
+        f"shape={tuple(points_env.shape)} xyz_min={xyz_min} xyz_max={xyz_max}"
+    )
+    if os.getenv("GOMP_DEBUG_ENV_PCD_PRINT_POINTS", "0").lower() in ("1", "true", "yes", "on"):
+        print(f"[ENV_PCD_DEBUG] points=\n{points_env.cpu().tolist()}")
+
+    try:
+        import isaacsim.util.debug_draw._debug_draw as omni_debug_draw
+
+        if not hasattr(env, "_environment_pcd_debug_draw"):
+            env._environment_pcd_debug_draw = omni_debug_draw.acquire_debug_draw_interface()
+
+        env_origin = env.scene.env_origins[env_id]
+        environment_points_world = points_env + env_origin
+
+        target_object: RigidObject = env.scene["object"]
+        target_points_local = env.obj_pcd_from_mesh[env_id]
+        target_quat = target_object.data.root_quat_w[env_id].unsqueeze(0).repeat(
+            target_points_local.shape[0], 1
+        )
+        target_points_world = math_utils.quat_apply(target_quat, target_points_local)
+        target_points_world = target_points_world + target_object.data.root_pos_w[env_id]
+
+        all_points = torch.cat([target_points_world, environment_points_world], dim=0).cpu().tolist()
+        target_count = target_points_world.shape[0]
+        environment_count = environment_points_world.shape[0]
+        colors = [[1.0, 0.1, 0.1, 1.0]] * target_count
+        colors += [[0.0, 0.8, 1.0, 1.0]] * environment_count
+        sizes = [5.0] * len(all_points)
+
+        env._environment_pcd_debug_draw.clear_points()
+        env._environment_pcd_debug_draw.draw_points(all_points, colors, sizes)
+    except Exception as error:
+        if not getattr(env, "_environment_pcd_debug_draw_failed", False):
+            print(f"[ENV_PCD_DEBUG] Isaac Sim debug draw unavailable: {error}")
+            env._environment_pcd_debug_draw_failed = True
 
 
 def object_goal_init_position(

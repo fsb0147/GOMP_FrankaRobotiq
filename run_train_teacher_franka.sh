@@ -27,6 +27,17 @@ mkdir -p \
   "$ROOT/.runtime_cache/omni_logs" \
   "$RUN_TMP"
 
+# Mirror the complete training console (stdout and stderr) to a persistent log
+# while keeping it visible in the terminal. A caller may override the path with
+# TRAIN_CONSOLE_LOG; otherwise every run receives a unique file.
+RUN_LABEL="${RUN_NAME:-GOMP-Tea}"
+RUN_LABEL="${RUN_LABEL//[^[:alnum:]_.-]/_}"
+export TRAIN_CONSOLE_LOG="${TRAIN_CONSOLE_LOG:-$GOMP_DIR/logs/train_console/${RUN_ID}_${RUN_LABEL}.log}"
+mkdir -p "$(dirname -- "$TRAIN_CONSOLE_LOG")"
+exec > >(tee -a "$TRAIN_CONSOLE_LOG") 2>&1
+printf '[INFO] Training terminal log: %s\n' "$TRAIN_CONSOLE_LOG"
+printf '[INFO] Training launch time: %s\n' "$(date --iso-8601=seconds)"
+
 export HF_HOME="$ROOT/.hf_cache"
 export HUGGINGFACE_HUB_CACHE="$ROOT/.hf_cache/hub"
 export XDG_CACHE_HOME="$ROOT/.runtime_cache/xdg_cache"
@@ -46,6 +57,7 @@ export GOMP_ROBOTIQ_HAS_MIMIC="${GOMP_ROBOTIQ_HAS_MIMIC:-0}"
 export GOMP_TABLE_USD="${GOMP_TABLE_USD:-/home/shubao/share/Franka/base/franka_lab/lab_table.usd}"
 export GOMP_TABLE_HEIGHT="${GOMP_TABLE_HEIGHT:-0.116}"
 export GOMP_OBJECT_FILE="${GOMP_OBJECT_FILE:-/home/shubao/isaaclab510/IsaacLab/test_GOMP/beifen/GOMP_Robotiq/GOMP/data/GOMP_USD/seen_custom.json}"
+export GOMP_TARGET_POSE_FILE="${GOMP_TARGET_POSE_FILE:-/home/shubao/isaaclab510/IsaacLab/test_GOMP/beifen/GOMP_Robotiq/GOMP/data/GOMP_USD/target_poses.example.json}"
 export GOMP_ROBOTIQ_CLOSED_POS_DEG="${GOMP_ROBOTIQ_CLOSED_POS_DEG:-46.0}"
 export GOMP_ROBOTIQ_STIFFNESS="${GOMP_ROBOTIQ_STIFFNESS:-5000.0}"
 export GOMP_ROBOTIQ_DAMPING="${GOMP_ROBOTIQ_DAMPING:-500.0}"

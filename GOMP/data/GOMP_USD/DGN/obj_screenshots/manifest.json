@@ -1,0 +1,452 @@
+{
+  "input_directory": "/home/shubao/isaaclab510/IsaacLab/test_GOMP/beifen/GOMP_Robotiq/GOMP/data/GOMP_USD/DGN/obj",
+  "output_directory": "/home/shubao/isaaclab510/IsaacLab/test_GOMP/beifen/GOMP_Robotiq/GOMP/data/GOMP_USD/DGN/obj_screenshots",
+  "object_count": 21,
+  "image_size": [
+    900,
+    900
+  ],
+  "objects": [
+    {
+      "source": "/home/shubao/isaaclab510/IsaacLab/test_GOMP/beifen/GOMP_Robotiq/GOMP/data/GOMP_USD/DGN/obj/core-bottle-b198ccb35182e73ffd2866d52d2e8042-0_120.obj",
+      "screenshot": "/home/shubao/isaaclab510/IsaacLab/test_GOMP/beifen/GOMP_Robotiq/GOMP/data/GOMP_USD/DGN/obj_screenshots/core-bottle-b198ccb35182e73ffd2866d52d2e8042-0_120.png",
+      "vertices": 260,
+      "triangles": 512,
+      "bounds_min": [
+        -0.06417024,
+        -0.10093584,
+        -0.05999556
+      ],
+      "bounds_max": [
+        0.06417,
+        0.10093236,
+        0.05999556
+      ],
+      "dimensions": [
+        0.12834024,
+        0.2018682,
+        0.11999112
+      ]
+    },
+    {
+      "source": "/home/shubao/isaaclab510/IsaacLab/test_GOMP/beifen/GOMP_Robotiq/GOMP/data/GOMP_USD/DGN/obj/core-bottle-dc005c019fbfb32c90071898148dca0e-0_150.obj",
+      "screenshot": "/home/shubao/isaaclab510/IsaacLab/test_GOMP/beifen/GOMP_Robotiq/GOMP/data/GOMP_USD/DGN/obj_screenshots/core-bottle-dc005c019fbfb32c90071898148dca0e-0_150.png",
+      "vertices": 260,
+      "triangles": 512,
+      "bounds_min": [
+        -0.0750675,
+        -0.1307253,
+        -0.0747621
+      ],
+      "bounds_max": [
+        0.0747624,
+        0.13086135,
+        0.07476075
+      ],
+      "dimensions": [
+        0.14982990000000002,
+        0.26158665,
+        0.14952284999999998
+      ]
+    },
+    {
+      "source": "/home/shubao/isaaclab510/IsaacLab/test_GOMP/beifen/GOMP_Robotiq/GOMP/data/GOMP_USD/DGN/obj/core-bottle-e4ada697d05ac7acf9907e8bdd53291e-0_120.obj",
+      "screenshot": "/home/shubao/isaaclab510/IsaacLab/test_GOMP/beifen/GOMP_Robotiq/GOMP/data/GOMP_USD/DGN/obj_screenshots/core-bottle-e4ada697d05ac7acf9907e8bdd53291e-0_120.png",
+      "vertices": 260,
+      "triangles": 512,
+      "bounds_min": [
+        -0.08050956,
+        -0.08410032,
+        -0.03203508
+      ],
+      "bounds_max": [
+        0.08050956,
+        0.08409468,
+        0.03203508
+      ],
+      "dimensions": [
+        0.16101912,
+        0.168195,
+        0.06407016
+      ]
+    },
+    {
+      "source": "/home/shubao/isaaclab510/IsaacLab/test_GOMP/beifen/GOMP_Robotiq/GOMP/data/GOMP_USD/DGN/obj/core-bottle-e7714b3280fa7f925b2cc658332a8e03-0_100.obj",
+      "screenshot": "/home/shubao/isaaclab510/IsaacLab/test_GOMP/beifen/GOMP_Robotiq/GOMP/data/GOMP_USD/DGN/obj_screenshots/core-bottle-e7714b3280fa7f925b2cc658332a8e03-0_100.png",
+      "vertices": 260,
+      "triangles": 512,
+      "bounds_min": [
+        -0.0354583,
+        -0.0930871,
+        -0.0354583
+      ],
+      "bounds_max": [
+        0.0354583,
+        0.0930872,
+        0.0354583
+      ],
+      "dimensions": [
+        0.0709166,
+        0.18617430000000001,
+        0.0709166
+      ]
+    },
+    {
+      "source": "/home/shubao/isaaclab510/IsaacLab/test_GOMP/beifen/GOMP_Robotiq/GOMP/data/GOMP_USD/DGN/obj/core-camera-3019eea689e5d9c1fb045022c5d3b1e2-0_120.obj",
+      "screenshot": "/home/shubao/isaaclab510/IsaacLab/test_GOMP/beifen/GOMP_Robotiq/GOMP/data/GOMP_USD/DGN/obj_screenshots/core-camera-3019eea689e5d9c1fb045022c5d3b1e2-0_120.png",
+      "vertices": 288,
+      "triangles": 512,
+      "bounds_min": [
+        -0.09418128,
+        -0.05024724,
+        -0.0753564
+      ],
+      "bounds_max": [
+        0.0949038,
+        0.0502476,
+        0.07571496
+      ],
+      "dimensions": [
+        0.18908508000000002,
+        0.10049484,
+        0.15107136
+      ]
+    },
+    {
+      "source": "/home/shubao/isaaclab510/IsaacLab/test_GOMP/beifen/GOMP_Robotiq/GOMP/data/GOMP_USD/DGN/obj/core-camera-4cd861035c740db5a33f3afcb8763f26-0_120.obj",
+      "screenshot": "/home/shubao/isaaclab510/IsaacLab/test_GOMP/beifen/GOMP_Robotiq/GOMP/data/GOMP_USD/DGN/obj_screenshots/core-camera-4cd861035c740db5a33f3afcb8763f26-0_120.png",
+      "vertices": 272,
+      "triangles": 512,
+      "bounds_min": [
+        -0.04045716,
+        -0.04217448,
+        -0.11071416
+      ],
+      "bounds_max": [
+        0.04017672,
+        0.04216476,
+        0.1115244
+      ],
+      "dimensions": [
+        0.08063387999999999,
+        0.08433924000000001,
+        0.22223856
+      ]
+    },
+    {
+      "source": "/home/shubao/isaaclab510/IsaacLab/test_GOMP/beifen/GOMP_Robotiq/GOMP/data/GOMP_USD/DGN/obj/core-camera-a4b0c73d0f12bc75533388d244d29c5c-0_100.obj",
+      "screenshot": "/home/shubao/isaaclab510/IsaacLab/test_GOMP/beifen/GOMP_Robotiq/GOMP/data/GOMP_USD/DGN/obj_screenshots/core-camera-a4b0c73d0f12bc75533388d244d29c5c-0_100.png",
+      "vertices": 287,
+      "triangles": 512,
+      "bounds_min": [
+        -0.0648897,
+        -0.048545,
+        -0.0648059
+      ],
+      "bounds_max": [
+        0.0648323,
+        0.0481966,
+        0.0650754
+      ],
+      "dimensions": [
+        0.129722,
+        0.0967416,
+        0.1298813
+      ]
+    },
+    {
+      "source": "/home/shubao/isaaclab510/IsaacLab/test_GOMP/beifen/GOMP_Robotiq/GOMP/data/GOMP_USD/DGN/obj/core-camera-db663e3f7ee9869f5c351e299b24e355-0_080.obj",
+      "screenshot": "/home/shubao/isaaclab510/IsaacLab/test_GOMP/beifen/GOMP_Robotiq/GOMP/data/GOMP_USD/DGN/obj_screenshots/core-camera-db663e3f7ee9869f5c351e299b24e355-0_080.png",
+      "vertices": 288,
+      "triangles": 512,
+      "bounds_min": [
+        -0.04767424,
+        -0.03218376,
+        -0.06588968
+      ],
+      "bounds_max": [
+        0.04767568,
+        0.03185104,
+        0.0660044
+      ],
+      "dimensions": [
+        0.09534992,
+        0.0640348,
+        0.13189408000000002
+      ]
+    },
+    {
+      "source": "/home/shubao/isaaclab510/IsaacLab/test_GOMP/beifen/GOMP_Robotiq/GOMP/data/GOMP_USD/DGN/obj/core-can-540cb2a72840ec1130612f5c0ef21eb8-0_080.obj",
+      "screenshot": "/home/shubao/isaaclab510/IsaacLab/test_GOMP/beifen/GOMP_Robotiq/GOMP/data/GOMP_USD/DGN/obj_screenshots/core-can-540cb2a72840ec1130612f5c0ef21eb8-0_080.png",
+      "vertices": 260,
+      "triangles": 512,
+      "bounds_min": [
+        -0.04495928,
+        -0.06608784,
+        -0.04492424
+      ],
+      "bounds_max": [
+        0.04492912,
+        0.0660884,
+        0.04497648
+      ],
+      "dimensions": [
+        0.08988840000000001,
+        0.13217624,
+        0.08990071999999999
+      ]
+    },
+    {
+      "source": "/home/shubao/isaaclab510/IsaacLab/test_GOMP/beifen/GOMP_Robotiq/GOMP/data/GOMP_USD/DGN/obj/core-jar-fed045d07c91bb2723901b5a0f119b35-0_080.obj",
+      "screenshot": "/home/shubao/isaaclab510/IsaacLab/test_GOMP/beifen/GOMP_Robotiq/GOMP/data/GOMP_USD/DGN/obj_screenshots/core-jar-fed045d07c91bb2723901b5a0f119b35-0_080.png",
+      "vertices": 260,
+      "triangles": 512,
+      "bounds_min": [
+        -0.04018488,
+        -0.0700204,
+        -0.04005264
+      ],
+      "bounds_max": [
+        0.04004032,
+        0.0700204,
+        0.0400528
+      ],
+      "dimensions": [
+        0.0802252,
+        0.1400408,
+        0.08010544
+      ]
+    },
+    {
+      "source": "/home/shubao/isaaclab510/IsaacLab/test_GOMP/beifen/GOMP_Robotiq/GOMP/data/GOMP_USD/DGN/obj/mujoco-3D_Dollhouse_Sofa-0_080.obj",
+      "screenshot": "/home/shubao/isaaclab510/IsaacLab/test_GOMP/beifen/GOMP_Robotiq/GOMP/data/GOMP_USD/DGN/obj_screenshots/mujoco-3D_Dollhouse_Sofa-0_080.png",
+      "vertices": 278,
+      "triangles": 492,
+      "bounds_min": [
+        -0.07279384,
+        -0.03065128,
+        -0.0375172
+      ],
+      "bounds_max": [
+        0.07222544,
+        0.0305528,
+        0.03690504
+      ],
+      "dimensions": [
+        0.14501928,
+        0.06120408,
+        0.07442224
+      ]
+    },
+    {
+      "source": "/home/shubao/isaaclab510/IsaacLab/test_GOMP/beifen/GOMP_Robotiq/GOMP/data/GOMP_USD/DGN/obj/sem-Book-fd1843119c00bec7a4e3429ccb8eaf16-0_060.obj",
+      "screenshot": "/home/shubao/isaaclab510/IsaacLab/test_GOMP/beifen/GOMP_Robotiq/GOMP/data/GOMP_USD/DGN/obj_screenshots/sem-Book-fd1843119c00bec7a4e3429ccb8eaf16-0_060.png",
+      "vertices": 260,
+      "triangles": 512,
+      "bounds_min": [
+        -0.03552258,
+        -0.04515522,
+        -0.01816788
+      ],
+      "bounds_max": [
+        0.03553326,
+        0.04515522,
+        0.01816614
+      ],
+      "dimensions": [
+        0.07105584,
+        0.09031044,
+        0.03633402
+      ]
+    },
+    {
+      "source": "/home/shubao/isaaclab510/IsaacLab/test_GOMP/beifen/GOMP_Robotiq/GOMP/data/GOMP_USD/DGN/obj/sem-Bottle-f452c1053f88cd2fc21f7907838a35d1-0_100.obj",
+      "screenshot": "/home/shubao/isaaclab510/IsaacLab/test_GOMP/beifen/GOMP_Robotiq/GOMP/data/GOMP_USD/DGN/obj_screenshots/sem-Bottle-f452c1053f88cd2fc21f7907838a35d1-0_100.png",
+      "vertices": 260,
+      "triangles": 512,
+      "bounds_min": [
+        -0.0257413,
+        -0.0262379,
+        -0.0976049
+      ],
+      "bounds_max": [
+        0.0257413,
+        0.0257167,
+        0.0975894
+      ],
+      "dimensions": [
+        0.0514826,
+        0.051954600000000004,
+        0.1951943
+      ]
+    },
+    {
+      "source": "/home/shubao/isaaclab510/IsaacLab/test_GOMP/beifen/GOMP_Robotiq/GOMP/data/GOMP_USD/DGN/obj/sem-Camera-3008d608438d62a96e70c97582b58466-0_060.obj",
+      "screenshot": "/home/shubao/isaaclab510/IsaacLab/test_GOMP/beifen/GOMP_Robotiq/GOMP/data/GOMP_USD/DGN/obj_screenshots/sem-Camera-3008d608438d62a96e70c97582b58466-0_060.png",
+      "vertices": 261,
+      "triangles": 510,
+      "bounds_min": [
+        -0.0498492,
+        -0.02965392,
+        -0.0296301
+      ],
+      "bounds_max": [
+        0.0498492,
+        0.02972472,
+        0.02975628
+      ],
+      "dimensions": [
+        0.0996984,
+        0.059378639999999996,
+        0.05938638
+      ]
+    },
+    {
+      "source": "/home/shubao/isaaclab510/IsaacLab/test_GOMP/beifen/GOMP_Robotiq/GOMP/data/GOMP_USD/DGN/obj/sem-Candle-1be58678b919b12bc5fe7f65b41f3b19-0_120.obj",
+      "screenshot": "/home/shubao/isaaclab510/IsaacLab/test_GOMP/beifen/GOMP_Robotiq/GOMP/data/GOMP_USD/DGN/obj_screenshots/sem-Candle-1be58678b919b12bc5fe7f65b41f3b19-0_120.png",
+      "vertices": 261,
+      "triangles": 510,
+      "bounds_min": [
+        -0.05129724,
+        -0.05078628,
+        -0.1093668
+      ],
+      "bounds_max": [
+        0.05085852,
+        0.05082192,
+        0.10894332
+      ],
+      "dimensions": [
+        0.10215576,
+        0.10160820000000001,
+        0.21831012
+      ]
+    },
+    {
+      "source": "/home/shubao/isaaclab510/IsaacLab/test_GOMP/beifen/GOMP_Robotiq/GOMP/data/GOMP_USD/DGN/obj/sem-Clock-f13269cf1c50893d2ea98d69e91ba870-0_120.obj",
+      "screenshot": "/home/shubao/isaaclab510/IsaacLab/test_GOMP/beifen/GOMP_Robotiq/GOMP/data/GOMP_USD/DGN/obj_screenshots/sem-Clock-f13269cf1c50893d2ea98d69e91ba870-0_120.png",
+      "vertices": 255,
+      "triangles": 502,
+      "bounds_min": [
+        -0.07375356,
+        -0.04290216,
+        -0.0850422
+      ],
+      "bounds_max": [
+        0.0737532,
+        0.04290228,
+        0.0850422
+      ],
+      "dimensions": [
+        0.14750676000000001,
+        0.08580444000000001,
+        0.1700844
+      ]
+    },
+    {
+      "source": "/home/shubao/isaaclab510/IsaacLab/test_GOMP/beifen/GOMP_Robotiq/GOMP/data/GOMP_USD/DGN/obj/sem-Flashlight-70cfc22ffe0e9835fc3223d52c1f21a9-0_150.obj",
+      "screenshot": "/home/shubao/isaaclab510/IsaacLab/test_GOMP/beifen/GOMP_Robotiq/GOMP/data/GOMP_USD/DGN/obj_screenshots/sem-Flashlight-70cfc22ffe0e9835fc3223d52c1f21a9-0_150.png",
+      "vertices": 260,
+      "triangles": 512,
+      "bounds_min": [
+        -0.14247105,
+        -0.04810335,
+        -0.04823295
+      ],
+      "bounds_max": [
+        0.14246415,
+        0.04825725,
+        0.04816515
+      ],
+      "dimensions": [
+        0.2849352,
+        0.0963606,
+        0.09639809999999999
+      ]
+    },
+    {
+      "source": "/home/shubao/isaaclab510/IsaacLab/test_GOMP/beifen/GOMP_Robotiq/GOMP/data/GOMP_USD/DGN/obj/sem-Thumbtack-58823e7be75befa9b2b6352649b85133-0_080.obj",
+      "screenshot": "/home/shubao/isaaclab510/IsaacLab/test_GOMP/beifen/GOMP_Robotiq/GOMP/data/GOMP_USD/DGN/obj_screenshots/sem-Thumbtack-58823e7be75befa9b2b6352649b85133-0_080.png",
+      "vertices": 261,
+      "triangles": 510,
+      "bounds_min": [
+        -0.04850408,
+        -0.04852696,
+        -0.06396632
+      ],
+      "bounds_max": [
+        0.0485136,
+        0.04872776,
+        0.0639668
+      ],
+      "dimensions": [
+        0.09701768,
+        0.09725472,
+        0.12793312
+      ]
+    },
+    {
+      "source": "/home/shubao/isaaclab510/IsaacLab/test_GOMP/beifen/GOMP_Robotiq/GOMP/data/GOMP_USD/DGN/obj/sem-Truck-40597e0ca3a8eca9a1cba95c26616410-0_100.obj",
+      "screenshot": "/home/shubao/isaaclab510/IsaacLab/test_GOMP/beifen/GOMP_Robotiq/GOMP/data/GOMP_USD/DGN/obj_screenshots/sem-Truck-40597e0ca3a8eca9a1cba95c26616410-0_100.png",
+      "vertices": 285,
+      "triangles": 512,
+      "bounds_min": [
+        -0.0889459,
+        -0.0388651,
+        -0.0412965
+      ],
+      "bounds_max": [
+        0.0893004,
+        0.0380253,
+        0.0399388
+      ],
+      "dimensions": [
+        0.1782463,
+        0.0768904,
+        0.08123530000000001
+      ]
+    },
+    {
+      "source": "/home/shubao/isaaclab510/IsaacLab/test_GOMP/beifen/GOMP_Robotiq/GOMP/data/GOMP_USD/DGN/obj/sem-Vase-3e8fd535abd8381c614be109ad41e469-0_100.obj",
+      "screenshot": "/home/shubao/isaaclab510/IsaacLab/test_GOMP/beifen/GOMP_Robotiq/GOMP/data/GOMP_USD/DGN/obj_screenshots/sem-Vase-3e8fd535abd8381c614be109ad41e469-0_100.png",
+      "vertices": 261,
+      "triangles": 510,
+      "bounds_min": [
+        -0.0505901,
+        -0.0509978,
+        -0.0886902
+      ],
+      "bounds_max": [
+        0.0505455,
+        0.0510637,
+        0.0886988
+      ],
+      "dimensions": [
+        0.10113559999999999,
+        0.1020615,
+        0.177389
+      ]
+    },
+    {
+      "source": "/home/shubao/isaaclab510/IsaacLab/test_GOMP/beifen/GOMP_Robotiq/GOMP/data/GOMP_USD/DGN/obj/sem-Vase-d3978e26d3e0d773b3ffb0c309689ebd-0_060.obj",
+      "screenshot": "/home/shubao/isaaclab510/IsaacLab/test_GOMP/beifen/GOMP_Robotiq/GOMP/data/GOMP_USD/DGN/obj_screenshots/sem-Vase-d3978e26d3e0d773b3ffb0c309689ebd-0_060.png",
+      "vertices": 282,
+      "triangles": 506,
+      "bounds_min": [
+        -0.03779856,
+        -0.0410421,
+        -0.04631244
+      ],
+      "bounds_max": [
+        0.03847512,
+        0.03817134,
+        0.0463125
+      ],
+      "dimensions": [
+        0.07627368000000001,
+        0.07921344,
+        0.09262494
+      ]
+    }
+  ]
+}

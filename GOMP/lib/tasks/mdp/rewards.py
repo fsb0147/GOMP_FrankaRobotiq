@@ -439,6 +439,51 @@ def object_ee_distance(
         raise ValueError(f"Unknown reward function: {reward_func}")
 
 
+def clutter_discounted_success(
+        env: GOMPRLEnv,
+        translation_normalizer: float = 0.10,
+        rotation_normalizer: float = math.pi / 2,
+        minimum_scale: float = 0.5,
+) -> torch.Tensor:
+    """Reward task success while discounting motion of non-target objects."""
+    success = env.success_env.to(dtype=torch.float32)
+    if len(env.distractor_object_names) == 0:
+        return success
+
+    current_positions = []
+    current_quaternions = []
+    for object_name in env.distractor_object_names:
+        object_asset: RigidObject = env.scene[object_name]
+        current_positions.append(object_asset.data.root_pos_w - env.scene.env_origins)
+        current_quaternions.append(object_asset.data.root_quat_w)
+
+    current_positions = torch.stack(current_positions, dim=1)
+    current_quaternions = F.normalize(torch.stack(current_quaternions, dim=1), dim=-1)
+    initial_quaternions = F.normalize(env.distractor_init_quat, dim=-1)
+
+    mean_translation = torch.linalg.vector_norm(
+        current_positions - env.distractor_init_pos,
+        dim=-1,
+    ).mean(dim=1)
+    quaternion_dot = torch.abs(torch.sum(current_quaternions * initial_quaternions, dim=-1))
+    mean_rotation = (
+        2.0 * torch.acos(torch.clamp(quaternion_dot, min=0.0, max=1.0))
+    ).mean(dim=1)
+
+    translation_scale = max(float(translation_normalizer), 1.0e-6)
+    rotation_scale = max(float(rotation_normalizer), 1.0e-6)
+    normalized_translation = torch.clamp(mean_translation / translation_scale, min=0.0, max=1.0)
+    normalized_rotation = torch.clamp(mean_rotation / rotation_scale, min=0.0, max=1.0)
+    motion_score = 0.5 * (normalized_translation + normalized_rotation)
+    minimum_reward_scale = min(max(float(minimum_scale), 0.0), 1.0)
+    reward_scale = torch.clamp(
+        1.0 - 0.5 * motion_score,
+        min=minimum_reward_scale,
+        max=1.0,
+    )
+    return success * reward_scale
+
+
 def energy_penalty(
         env: ManagerBasedRLEnv,
         robot_cfg: SceneEntityCfg = SceneEntityCfg("robot"),

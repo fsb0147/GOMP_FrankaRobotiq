@@ -110,10 +110,30 @@ class GOMPRLEnv(ManagerBasedRLEnv):
         self.object_bbox_file = object_bbox_file
         self.object_asset_specs = cfg.object_asset_specs
         self.scene_object_names = tuple(self.object_asset_specs)
+        self.distractor_object_names = tuple(
+            object_name for object_name in self.scene_object_names if object_name != "object"
+        )
+        num_distractors = len(self.distractor_object_names)
+        self.distractor_init_pos = torch.zeros(
+            (cfg.scene.num_envs, num_distractors, 3),
+            device=cfg.sim.device,
+            dtype=torch.float32,
+        )
+        self.distractor_init_quat = torch.zeros(
+            (cfg.scene.num_envs, num_distractors, 4),
+            device=cfg.sim.device,
+            dtype=torch.float32,
+        )
+        self.distractor_init_quat[..., 0] = 1.0
         self.obj_init_position = torch.zeros((cfg.scene.num_envs, 2), device=cfg.sim.device, dtype=torch.float32)
         self.obj_pcd_from_mesh = torch.zeros((cfg.scene.num_envs, self.num_points, 3),
                                              device=cfg.sim.device,
                                              dtype=torch.float32)
+        self.object_pcd_from_mesh: dict[str, torch.Tensor] = {
+            "object": self.obj_pcd_from_mesh,
+        }
+        for object_name in self.distractor_object_names:
+            self.object_pcd_from_mesh[object_name] = torch.zeros_like(self.obj_pcd_from_mesh)
         self.obj_goal_state = torch.zeros((cfg.scene.num_envs, 7), device=cfg.sim.device, dtype=torch.float32)
         self.target_grasp = torch.zeros((cfg.scene.num_envs, 4, 4), device=cfg.sim.device, dtype=torch.float32)
         self.obj_manip_success_buffer = torch.zeros(cfg.scene.num_envs, dtype=torch.int64, device=cfg.sim.device)
@@ -266,6 +286,16 @@ class GOMPRLEnv(ManagerBasedRLEnv):
                 )
         if env_ids.numel() == 0:
             return env_ids, target_resample_env_ids
+
+        # Use the settled poses as the episode baseline. This excludes motion
+        # caused by the reset-time drop and stacking process from the policy's
+        # clutter-disturbance score.
+        for distractor_id, object_name in enumerate(self.distractor_object_names):
+            distractor: RigidObject = self.scene[object_name]
+            self.distractor_init_pos[env_ids, distractor_id] = (
+                distractor.data.root_pos_w[env_ids] - self.scene.env_origins[env_ids]
+            )
+            self.distractor_init_quat[env_ids, distractor_id] = distractor.data.root_quat_w[env_ids]
 
         self.obj_manip_success_buffer[env_ids] = 0
         if hasattr(self, "obj_lift_success_buffer"):
@@ -695,6 +725,96 @@ class GOMPRLEnv(ManagerBasedRLEnv):
                     )
                 )
 
+    def _load_local_mesh_from_stage(self, obj_prim_path: str) -> tuple[np.ndarray, np.ndarray]:
+        """Load one spawned object's triangular mesh in the rigid-object local frame."""
+        stage = self.scene.stage
+        obj_prim = stage.GetPrimAtPath(obj_prim_path)
+        if not obj_prim.IsValid():
+            raise RuntimeError(f"Object prim does not exist: {obj_prim_path}")
+
+        if obj_prim.GetTypeName() == "Mesh":
+            mesh_prim = obj_prim
+        else:
+            mesh_prim = None
+            prims_to_visit = list(obj_prim.GetChildren())
+            while prims_to_visit:
+                child = prims_to_visit.pop(0)
+                if child.GetTypeName() == "Mesh":
+                    mesh_prim = child
+                    break
+                prims_to_visit.extend(child.GetChildren())
+            if mesh_prim is None:
+                raise RuntimeError(f"No Mesh found under {obj_prim_path}")
+
+        mesh = UsdGeom.Mesh(mesh_prim)
+        vertices = np.asarray(mesh.GetPointsAttr().Get(), dtype=np.float64)
+        face_vertex_indices = np.asarray(mesh.GetFaceVertexIndicesAttr().Get(), dtype=np.int64)
+        face_vertex_counts_attr = mesh.GetFaceVertexCountsAttr().Get()
+        if face_vertex_counts_attr is None:
+            if face_vertex_indices.size % 3 != 0:
+                raise ValueError(
+                    f"Mesh {mesh_prim.GetPath()} has non-triangular faces but no faceVertexCounts attribute."
+                )
+            faces = face_vertex_indices.reshape(-1, 3)
+        else:
+            face_vertex_counts = np.asarray(face_vertex_counts_attr, dtype=np.int64)
+            tri_faces = []
+            cursor = 0
+            for face_vertex_count in face_vertex_counts:
+                face_indices = face_vertex_indices[cursor:cursor + face_vertex_count]
+                cursor += face_vertex_count
+                if face_vertex_count < 3:
+                    continue
+                for tri_i in range(1, face_vertex_count - 1):
+                    tri_faces.append([face_indices[0], face_indices[tri_i], face_indices[tri_i + 1]])
+            if cursor != face_vertex_indices.size:
+                raise ValueError(
+                    f"Mesh {mesh_prim.GetPath()} faceVertexCounts do not match faceVertexIndices length."
+                )
+            if not tri_faces:
+                raise ValueError(f"Mesh {mesh_prim.GetPath()} has no valid triangular faces.")
+            faces = np.asarray(tri_faces, dtype=np.int64)
+
+        if obj_prim.GetTypeName() == "Mesh":
+            vertices_transformed = vertices
+        else:
+            vertices_h = np.concatenate([vertices, np.ones((vertices.shape[0], 1))], axis=1)
+            xform_cache = UsdGeom.XformCache()
+            transform_matrix = np.asarray(xform_cache.ComputeRelativeTransform(mesh_prim, obj_prim)[0])
+            vertices_transformed = (transform_matrix @ vertices_h.T).T[:, :3]
+
+        scale_attr = UsdGeom.Xformable(obj_prim).GetPrim().GetAttribute("xformOp:scale")
+        scale_value = scale_attr.Get()
+        if scale_value is not None:
+            vertices_transformed = vertices_transformed * np.asarray(scale_value)[np.newaxis, :]
+
+        return vertices_transformed, faces
+
+    def _sample_scene_object_point_cloud(self, object_name: str) -> torch.Tensor:
+        """Sample a local-space surface point cloud for every environment instance."""
+        prim_name = "Object" if object_name == "object" else object_name.replace("object_", "Object_")
+        asset_specs = self.object_asset_specs[object_name]
+        sampled_point_cache: dict[tuple[str, tuple[float, ...]], torch.Tensor] = {}
+        point_clouds = []
+        for env_id in range(self.num_envs):
+            asset_spec = asset_specs[env_id % len(asset_specs)]
+            cache_key = (
+                os.path.realpath(asset_spec["usd_path"]),
+                tuple(float(value) for value in asset_spec["scale"]),
+            )
+            if cache_key not in sampled_point_cache:
+                obj_prim_path = f"/World/envs/env_{env_id}/{prim_name}"
+                vertices, faces = self._load_local_mesh_from_stage(obj_prim_path)
+                tri_mesh = trimesh.Trimesh(vertices=vertices, faces=faces, process=False)
+                sampled_points, _ = trimesh.sample.sample_surface(tri_mesh, self.num_points)
+                sampled_point_cache[cache_key] = torch.as_tensor(
+                    sampled_points,
+                    dtype=torch.float32,
+                    device=self.device,
+                )
+            point_clouds.append(sampled_point_cache[cache_key])
+        return torch.stack(point_clouds, dim=0)
+
     def _load_data(self, cfg: GOMPEnvCfg):
         self.table_height = cfg.table_height
         self.obj_default_height = cfg.obj_default_height
@@ -874,6 +994,17 @@ class GOMPRLEnv(ManagerBasedRLEnv):
         self.obj_faces_list = faces_list
         self.obj_verts_counts = [v.shape[0] if v is not None else 0 for v in verts_list]
         self.obj_faces_counts = [f.shape[0] if f is not None else 0 for f in faces_list]
+
+        # Cache one local-space surface point cloud for every scene object.
+        # Keep the legacy target-object tensor as an alias because grasp and
+        # target-generation code still consumes ``obj_pcd_from_mesh``.
+        self.object_pcd_from_mesh = {"object": self.obj_pcd_from_mesh}
+        for object_name in self.distractor_object_names:
+            self.object_pcd_from_mesh[object_name] = self._sample_scene_object_point_cloud(object_name)
+        print(
+            f"[INFO] Loaded local point clouds for {len(self.object_pcd_from_mesh)} scene object(s): "
+            f"{tuple(self.object_pcd_from_mesh)}"
+        )
 
         # Read the persisted local bounding boxes rather than inferring spacing
         # from fixed height offsets. Runtime random scale is applied here.

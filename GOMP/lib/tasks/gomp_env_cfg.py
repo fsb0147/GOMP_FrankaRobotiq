@@ -106,6 +106,7 @@ class ObservationsAutoCfg():
             "record_previous": True,
         })
         object_pcd = ObsTerm(func=mdp.object_pcd, params={"num_obj_point": 512})
+        environment_pcd = ObsTerm(func=mdp.environment_pcd, params={"num_env_points": 512})
         object_init_position = ObsTerm(func=mdp.object_goal_init_position, params={"use_relative": True})
 
         def __post_init__(self):
@@ -160,8 +161,19 @@ class RewardsAutoCfg():
                                "k_1": 0.3,
                                "k_2": 200.0,
                                "use_soft_set_goal": True,
+                               "succ_coef": 0.0,
                            },
                            weight=1.0)
+
+    clutter_success = RewTerm(
+        func=mdp.clutter_discounted_success,
+        params={
+            "translation_normalizer": 0.10,
+            "rotation_normalizer": math.pi / 2,
+            "minimum_scale": 0.5,
+        },
+        weight=10.0,
+    )
 
     energy_penalty = RewTerm(
         func=mdp.energy_penalty,

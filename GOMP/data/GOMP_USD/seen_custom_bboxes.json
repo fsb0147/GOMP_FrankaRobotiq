@@ -2,7 +2,7 @@
   "schema_version": 1,
   "units": "meters",
   "source_object_file": "/home/shubao/isaaclab510/IsaacLab/test_GOMP/beifen/GOMP_Robotiq/GOMP/data/GOMP_USD/seen_custom.json",
-  "object_count": 29,
+  "object_count": 27,
   "objects": [
     {
       "id": 1,
@@ -83,7 +83,7 @@
       }
     },
     {
-      "id": 4,
+      "id": 3,
       "usd_path": "/home/shubao/OM/Mesh/isaaclab_il/20/isaaclab_il_mesh_20/gomp_isaaclab_il_mesh_20.usd",
       "source_usd_path": "/home/shubao/OM/Mesh/isaaclab_il/20/isaaclab_il_mesh_20/gomp_isaaclab_il_mesh_20.usd",
       "scale": [
@@ -122,7 +122,7 @@
       }
     },
     {
-      "id": 5,
+      "id": 4,
       "usd_path": "/home/shubao/OM/Mesh/isaaclab_il/22/isaaclab_il_mesh_22/gomp_isaaclab_il_mesh_22.usd",
       "source_usd_path": "/home/shubao/OM/Mesh/isaaclab_il/22/isaaclab_il_mesh_22/gomp_isaaclab_il_mesh_22.usd",
       "scale": [
@@ -161,7 +161,7 @@
       }
     },
     {
-      "id": 6,
+      "id": 5,
       "usd_path": "/home/shubao/OM/Mesh/isaaclab_il/23/isaaclab_il_mesh_23/gomp_isaaclab_il_mesh_23.usd",
       "source_usd_path": "/home/shubao/OM/Mesh/isaaclab_il/23/isaaclab_il_mesh_23/gomp_isaaclab_il_mesh_23.usd",
       "scale": [
@@ -200,7 +200,7 @@
       }
     },
     {
-      "id": 7,
+      "id": 6,
       "usd_path": "/home/shubao/OM/Mesh/isaaclab_il/24/isaaclab_il_mesh_24/gomp_isaaclab_il_mesh_24.usd",
       "source_usd_path": "/home/shubao/OM/Mesh/isaaclab_il/24/isaaclab_il_mesh_24/gomp_isaaclab_il_mesh_24.usd",
       "scale": [
@@ -239,7 +239,7 @@
       }
     },
     {
-      "id": 8,
+      "id": 7,
       "usd_path": "/home/shubao/OM/Mesh/isaaclab_il/26/isaaclab_il_mesh_26/gomp_isaaclab_il_mesh_26.usd",
       "source_usd_path": "/home/shubao/OM/Mesh/isaaclab_il/26/isaaclab_il_mesh_26/gomp_isaaclab_il_mesh_26.usd",
       "scale": [
@@ -278,7 +278,7 @@
       }
     },
     {
-      "id": 9,
+      "id": 8,
       "usd_path": "/home/shubao/OM/Mesh/isaaclab_il/28/isaaclab_il_mesh_28/gomp_isaaclab_il_mesh_28.usd",
       "source_usd_path": "/home/shubao/OM/Mesh/isaaclab_il/28/isaaclab_il_mesh_28/gomp_isaaclab_il_mesh_28.usd",
       "scale": [
@@ -317,7 +317,7 @@
       }
     },
     {
-      "id": 10,
+      "id": 9,
       "usd_path": "/home/shubao/OM/Mesh/isaaclab_il/30/isaaclab_il_mesh_30/gomp_isaaclab_il_mesh_30.usd",
       "source_usd_path": "/home/shubao/OM/Mesh/isaaclab_il/30/isaaclab_il_mesh_30/gomp_isaaclab_il_mesh_30.usd",
       "scale": [
@@ -356,7 +356,7 @@
       }
     },
     {
-      "id": 11,
+      "id": 10,
       "usd_path": "/home/shubao/OM/Mesh/isaaclab_il/31/isaaclab_il_mesh_31/gomp_isaaclab_il_mesh_31.usd",
       "source_usd_path": "/home/shubao/OM/Mesh/isaaclab_il/31/isaaclab_il_mesh_31/gomp_isaaclab_il_mesh_31.usd",
       "scale": [
@@ -395,7 +395,7 @@
       }
     },
     {
-      "id": 12,
+      "id": 11,
       "usd_path": "/home/shubao/OM/Mesh/isaaclab_il/34/isaaclab_il_mesh_34/gomp_isaaclab_il_mesh_34.usd",
       "source_usd_path": "/home/shubao/OM/Mesh/isaaclab_il/34/isaaclab_il_mesh_34/gomp_isaaclab_il_mesh_34.usd",
       "scale": [
@@ -434,7 +434,7 @@
       }
     },
     {
-      "id": 13,
+      "id": 12,
       "usd_path": "/home/shubao/OM/Mesh/isaaclab_il/35/isaaclab_il_mesh_35/gomp_isaaclab_il_mesh_35.usd",
       "source_usd_path": "/home/shubao/OM/Mesh/isaaclab_il/35/isaaclab_il_mesh_35/gomp_isaaclab_il_mesh_35.usd",
       "scale": [
@@ -473,7 +473,7 @@
       }
     },
     {
-      "id": 14,
+      "id": 13,
       "usd_path": "/home/shubao/OM/Mesh/isaaclab_il/42/isaaclab_il_mesh_42/gomp_isaaclab_il_mesh_42.usd",
       "source_usd_path": "/home/shubao/OM/Mesh/isaaclab_il/42/isaaclab_il_mesh_42/gomp_isaaclab_il_mesh_42.usd",
       "scale": [
@@ -512,7 +512,7 @@
       }
     },
     {
-      "id": 15,
+      "id": 14,
       "usd_path": "/home/shubao/OM/Mesh/isaaclab_il/49/isaaclab_il_mesh_49/isaaclab_il_mesh_49_test.usd",
       "source_usd_path": "/home/shubao/OM/Mesh/isaaclab_il/49/isaaclab_il_mesh_49/isaaclab_il_mesh_49_test.usd",
       "scale": [
@@ -551,7 +551,7 @@
       }
     },
     {
-      "id": 16,
+      "id": 15,
       "usd_path": "/home/shubao/OM/Mesh/isaaclab_il/55/isaaclab_il_mesh_55/gomp_isaaclab_il_mesh_55.usd",
       "source_usd_path": "/home/shubao/OM/Mesh/isaaclab_il/55/isaaclab_il_mesh_55/gomp_isaaclab_il_mesh_55.usd",
       "scale": [
@@ -590,7 +590,7 @@
       }
     },
     {
-      "id": 17,
+      "id": 16,
       "usd_path": "/home/shubao/OM/Mesh/isaaclab_il/56/isaaclab_il_mesh_56/gomp_isaaclab_il_mesh_56.usd",
       "source_usd_path": "/home/shubao/OM/Mesh/isaaclab_il/56/isaaclab_il_mesh_56/gomp_isaaclab_il_mesh_56.usd",
       "scale": [
@@ -629,7 +629,7 @@
       }
     },
     {
-      "id": 18,
+      "id": 17,
       "usd_path": "/home/shubao/OM/Mesh/isaaclab_il/60/isaaclab_il_mesh_60/gomp_isaaclab_il_mesh_60.usd",
       "source_usd_path": "/home/shubao/OM/Mesh/isaaclab_il/60/isaaclab_il_mesh_60/gomp_isaaclab_il_mesh_60.usd",
       "scale": [
@@ -668,7 +668,7 @@
       }
     },
     {
-      "id": 19,
+      "id": 18,
       "usd_path": "/home/shubao/OM/Mesh/isaaclab_il/62/isaaclab_il_mesh_62/gomp_isaaclab_il_mesh_62.usd",
       "source_usd_path": "/home/shubao/OM/Mesh/isaaclab_il/62/isaaclab_il_mesh_62/gomp_isaaclab_il_mesh_62.usd",
       "scale": [
@@ -707,7 +707,7 @@
       }
     },
     {
-      "id": 20,
+      "id": 19,
       "usd_path": "/home/shubao/OM/Mesh/isaaclab_il/64/isaaclab_il_mesh_64/gomp_isaaclab_il_mesh_64.usd",
       "source_usd_path": "/home/shubao/OM/Mesh/isaaclab_il/64/isaaclab_il_mesh_64/gomp_isaaclab_il_mesh_64.usd",
       "scale": [
@@ -746,7 +746,7 @@
       }
     },
     {
-      "id": 21,
+      "id": 20,
       "usd_path": "/home/shubao/OM/Mesh/isaaclab_il/65/isaaclab_il_mesh_65/gomp_isaaclab_il_mesh_65.usd",
       "source_usd_path": "/home/shubao/OM/Mesh/isaaclab_il/65/isaaclab_il_mesh_65/gomp_isaaclab_il_mesh_65.usd",
       "scale": [
@@ -785,7 +785,7 @@
       }
     },
     {
-      "id": 22,
+      "id": 21,
       "usd_path": "/home/shubao/OM/Mesh/isaaclab_il/68/isaaclab_il_mesh_68/gomp_isaaclab_il_mesh_68.usd",
       "source_usd_path": "/home/shubao/OM/Mesh/isaaclab_il/68/isaaclab_il_mesh_68/gomp_isaaclab_il_mesh_68.usd",
       "scale": [
@@ -824,7 +824,7 @@
       }
     },
     {
-      "id": 23,
+      "id": 22,
       "usd_path": "/home/shubao/OM/Mesh/isaaclab_il/69/isaaclab_il_mesh_69/gomp_isaaclab_il_mesh_69.usd",
       "source_usd_path": "/home/shubao/OM/Mesh/isaaclab_il/69/isaaclab_il_mesh_69/gomp_isaaclab_il_mesh_69.usd",
       "scale": [
@@ -863,7 +863,7 @@
       }
     },
     {
-      "id": 24,
+      "id": 23,
       "usd_path": "/home/shubao/OM/Mesh/isaaclab_il/74/isaaclab_il_mesh_74/gomp_isaaclab_il_mesh_74.usd",
       "source_usd_path": "/home/shubao/OM/Mesh/isaaclab_il/74/isaaclab_il_mesh_74/gomp_isaaclab_il_mesh_74.usd",
       "scale": [
@@ -902,7 +902,7 @@
       }
     },
     {
-      "id": 25,
+      "id": 24,
       "usd_path": "/home/shubao/OM/Mesh/isaaclab_il/75/isaaclab_il_mesh_75/gomp_isaaclab_il_mesh_75.usd",
       "source_usd_path": "/home/shubao/OM/Mesh/isaaclab_il/75/isaaclab_il_mesh_75/gomp_isaaclab_il_mesh_75.usd",
       "scale": [
@@ -941,85 +941,7 @@
       }
     },
     {
-      "id": 26,
-      "usd_path": "/home/shubao/OM/Mesh/isaaclab_il/76/isaaclab_il_mesh_76/gomp_isaaclab_il_mesh_76.usd",
-      "source_usd_path": "/home/shubao/OM/Mesh/isaaclab_il/76/isaaclab_il_mesh_76/gomp_isaaclab_il_mesh_76.usd",
-      "scale": [
-        1.0,
-        1.0,
-        1.0
-      ],
-      "stage_meters_per_unit": 1.0,
-      "root_prim_path": "/World",
-      "bbox": {
-        "min": [
-          -0.0702899917960167,
-          -0.058342814445495605,
-          9.004771709442139e-05
-        ],
-        "max": [
-          0.06798499077558517,
-          0.044648177921772,
-          0.1354990303516388
-        ],
-        "size": [
-          0.13827498257160187,
-          0.10299099236726761,
-          0.13540898263454437
-        ],
-        "center": [
-          -0.0011525005102157593,
-          -0.006847318261861801,
-          0.06779453903436661
-        ],
-        "half_extents": [
-          0.06913749128580093,
-          0.051495496183633804,
-          0.06770449131727219
-        ]
-      }
-    },
-    {
-      "id": 27,
-      "usd_path": "/home/shubao/OM/Mesh/isaaclab_il/77/isaaclab_il_mesh_77/gomp_isaaclab_il_mesh_77.usd",
-      "source_usd_path": "/home/shubao/OM/Mesh/isaaclab_il/77/isaaclab_il_mesh_77/gomp_isaaclab_il_mesh_77.usd",
-      "scale": [
-        1.0,
-        1.0,
-        1.0
-      ],
-      "stage_meters_per_unit": 1.0,
-      "root_prim_path": "/World",
-      "bbox": {
-        "min": [
-          -0.0753256306052208,
-          -0.08382311636176787,
-          -0.00014783348888158798
-        ],
-        "max": [
-          0.07723096013069153,
-          0.07886721020969667,
-          0.06307025253772736
-        ],
-        "size": [
-          0.15255659073591232,
-          0.16269032657146454,
-          0.06321808602660894
-        ],
-        "center": [
-          0.0009526647627353668,
-          -0.0024779530760355994,
-          0.031461209524422884
-        ],
-        "half_extents": [
-          0.07627829536795616,
-          0.08134516328573227,
-          0.03160904301330447
-        ]
-      }
-    },
-    {
-      "id": 28,
+      "id": 25,
       "usd_path": "/home/shubao/OM/Mesh/isaaclab_il/78/isaaclab_il_mesh_78/gomp_isaaclab_il_mesh_78.usd",
       "source_usd_path": "/home/shubao/OM/Mesh/isaaclab_il/78/isaaclab_il_mesh_78/gomp_isaaclab_il_mesh_78.usd",
       "scale": [
@@ -1058,7 +980,7 @@
       }
     },
     {
-      "id": 29,
+      "id": 26,
       "usd_path": "/home/shubao/OM/Mesh/isaaclab_il/79/isaaclab_il_mesh_79/gomp_isaaclab_il_mesh_79.usd",
       "source_usd_path": "/home/shubao/OM/Mesh/isaaclab_il/79/isaaclab_il_mesh_79/gomp_isaaclab_il_mesh_79.usd",
       "scale": [
@@ -1097,7 +1019,7 @@
       }
     },
     {
-      "id": 30,
+      "id": 27,
       "usd_path": "/home/shubao/OM/Mesh/isaaclab_il/80/isaaclab_il_mesh_80/gomp_isaaclab_il_mesh_80.usd",
       "source_usd_path": "/home/shubao/OM/Mesh/isaaclab_il/80/isaaclab_il_mesh_80/gomp_isaaclab_il_mesh_80.usd",
       "scale": [
