@@ -10,7 +10,8 @@ import math
 
 @configclass
 class ActorCfg:
-    pass
+    num_arm_actions: int = 12
+    num_gripper_actions: int = 0
 
 
 @configclass
@@ -24,6 +25,13 @@ class BackboneCfg:
     auto_target = True
     input_position = True
     use_goal_embed = True
+    num_arms = 2
+    hand_state_dim = 9
+    joint_state_dim = 14
+    arm_action_dim = 6
+    num_object_tokens = 16
+    token_dim = 128
+    num_state_queries = 16
 
 
 @configclass
@@ -48,6 +56,8 @@ class FrankaGOMPRslRlPpoActorCriticCfg(RslRlPpoActorCriticCfg):
         "running": [
             "joint_state",
             "last_action",
+            "joint_state_2",
+            "last_action_2",
             "object_state",
             "object_goal",
             "object_init_position",
@@ -56,6 +66,7 @@ class FrankaGOMPRslRlPpoActorCriticCfg(RslRlPpoActorCriticCfg):
             "object_pcd": ((0.5, 0.0, 0.15), (0.4, 0.4, 0.4)),
             # "object_pcd": ((0.5, 0.0, 0.137), (0.4, 0.4, 0.4)),
             "ee_state": ((0.5, 0.0, 0.15, 0, 0, 0, 0, 0, 0), (0.4, 0.4, 0.4, 1, 1, 1, 1, 1, 1)),
+            "ee_state_2": ((0.5, 0.0, 0.15, 0, 0, 0, 0, 0, 0), (0.4, 0.4, 0.4, 1, 1, 1, 1, 1, 1)),
         },
     }
 

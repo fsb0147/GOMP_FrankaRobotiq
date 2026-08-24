@@ -98,6 +98,7 @@ def ee_state(
     ee_frame_cfg: SceneEntityCfg = SceneEntityCfg("ee_frame"),
     rotation_mode: str = "quat",
     record_previous: bool = False,
+    previous_state_attr: str = "previous_ee_state",
 ) -> torch.Tensor:
     """The end-effector position and orientation of the asset."""
     # extract the used quantities (to enable type-hinting)
@@ -113,7 +114,7 @@ def ee_state(
     curr_ee_state = torch.cat([ee_pose, ee_rot], dim=-1)
 
     if record_previous:
-        env.previous_ee_state = curr_ee_state.clone()
+        setattr(env, previous_state_attr, curr_ee_state.clone())
 
     return curr_ee_state
 

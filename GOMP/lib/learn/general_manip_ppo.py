@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import torch
 import torch.nn as nn
 import torch.optim as optim
@@ -153,8 +154,45 @@ class GeneralManipPPO(PPO):
         self.distill_loss_fn = nn.MSELoss()
 
         self.reward_normalization = reward_normalization
+        self._debug_bimanual_network = os.getenv("GOMP_DEBUG_BIMANUAL_NETWORK", "0") == "1"
+        self._debug_bimanual_grad_printed = False
+        self._debug_bimanual_ppo = os.getenv("GOMP_DEBUG_BIMANUAL_PPO", "0") == "1"
+        self._debug_bimanual_sync_printed = False
+        self.num_actions = int(self.policy.actor.num_actions)
+        if self.num_actions != 12:
+            raise ValueError(f"This bimanual PPO requires 12 actions, got {self.num_actions}")
+
+    def _print_bimanual_actor_gradients(self):
+        """Print one optimizer-step check for the two six-dimensional actor blocks."""
+        if not self._debug_bimanual_network or self._debug_bimanual_grad_printed:
+            return
+        output_layer = self.policy.actor.actor_net.model[-1]
+        if not isinstance(output_layer, nn.Linear) or output_layer.out_features != 12:
+            raise RuntimeError(
+                "Expected the bimanual actor output layer to be Linear(..., 12), "
+                f"got {output_layer!r}"
+            )
+        if output_layer.weight.grad is None:
+            raise RuntimeError("Bimanual actor output layer did not receive gradients")
+        arm_1_grad = output_layer.weight.grad[:6].norm().item()
+        arm_2_grad = output_layer.weight.grad[6:12].norm().item()
+        if arm_1_grad == 0.0 or arm_2_grad == 0.0:
+            raise RuntimeError(
+                "One bimanual actor output block has zero gradient: "
+                f"arm_1={arm_1_grad:.6e}, arm_2={arm_2_grad:.6e}"
+            )
+        print(
+            "[BIMANUAL_NETWORK] actor output gradients: "
+            f"arm_1[0:6]={arm_1_grad:.6e}, arm_2[6:12]={arm_2_grad:.6e}"
+        )
+        self._debug_bimanual_grad_printed = True
 
     def init_storage(self, training_type, num_envs, num_transitions_per_env, obs, actions_shape):
+        storage_action_shape = tuple(actions_shape)
+        if storage_action_shape != (self.num_actions,):
+            raise ValueError(
+                f"Rollout action shape must be ({self.num_actions},), got {storage_action_shape}"
+            )
         # create rollout storage
         self.storage = GeneralManipRolloutStorage(
             training_type,
@@ -172,6 +210,11 @@ class GeneralManipPPO(PPO):
             self.rwd_return = torch.zeros(num_envs, 1, dtype=torch.float32, device=self.device)
             self.init = torch.zeros(num_envs, dtype=torch.bool, device=self.device)
 
+        print(
+            "[BIMANUAL_PPO] rollout storage: "
+            f"steps={num_transitions_per_env}, envs={num_envs}, actions={self.num_actions}"
+        )
+
     def act(self, obs):
         if self.policy.is_recurrent:
             self.transition.hidden_states = self.policy.get_hidden_states()
@@ -183,9 +226,17 @@ class GeneralManipPPO(PPO):
         else:
             self.transition.actions = self.policy.act(obs).detach()
             self.transition.values = self.policy.evaluate(obs).detach()
+        if self.transition.actions.shape[-1] != self.num_actions:
+            raise RuntimeError(
+                f"Policy produced {self.transition.actions.shape[-1]} actions; expected {self.num_actions}"
+            )
         self.transition.actions_log_prob = self.policy.get_actions_log_prob(self.transition.actions).detach()
         self.transition.action_mean = self.policy.action_mean.detach()
         self.transition.action_sigma = self.policy.action_std.detach()
+        if self.transition.action_mean.shape[-1] != self.num_actions:
+            raise RuntimeError("Actor mean does not contain 12 bimanual actions")
+        if self.transition.action_sigma.shape[-1] != self.num_actions:
+            raise RuntimeError("Actor standard deviation does not contain 12 bimanual actions")
         # need to record obs before env.step()
         self.transition.observations = obs
         return self.transition.actions
@@ -272,6 +323,10 @@ class GeneralManipPPO(PPO):
                 hid_states_batch,
                 masks_batch,
         ) in generator:
+            if actions_batch.shape[-1] != self.num_actions:
+                raise RuntimeError(
+                    f"PPO mini-batch has {actions_batch.shape[-1]} actions; expected {self.num_actions}"
+                )
 
             # number of augmentations per sample
             # we start with 1 and increase it if we use symmetry augmentation
@@ -432,6 +487,7 @@ class GeneralManipPPO(PPO):
             # -- For PPO
             self.optimizer.zero_grad()
             loss.backward()
+            self._print_bimanual_actor_gradients()
             # -- For RND
             if self.rnd:
                 self.rnd_optimizer.zero_grad()  # type: ignore
@@ -445,6 +501,7 @@ class GeneralManipPPO(PPO):
             # -- For PPO
             nn.utils.clip_grad_norm_(self.policy.parameters(), self.max_grad_norm)
             self.optimizer.step()
+            self._validate_distributed_actor_sync()
             # -- For RND
             if self.rnd_optimizer:
                 self.rnd_optimizer.step()
@@ -486,3 +543,30 @@ class GeneralManipPPO(PPO):
             loss_dict["symmetry"] = mean_symmetry_loss
 
         return loss_dict
+
+    def _validate_distributed_actor_sync(self):
+        """Check once that every rank has the same 12-D actor output layer after an update."""
+        if not self._debug_bimanual_ppo or self._debug_bimanual_sync_printed:
+            return
+        if not self.is_multi_gpu:
+            print("[BIMANUAL_PPO] distributed actor sync check skipped (single GPU)")
+            self._debug_bimanual_sync_printed = True
+            return
+
+        output_weight = self.policy.actor.actor_net.model[-1].weight.detach()
+        weight_min = output_weight.clone()
+        weight_max = output_weight.clone()
+        torch.distributed.all_reduce(weight_min, op=torch.distributed.ReduceOp.MIN)
+        torch.distributed.all_reduce(weight_max, op=torch.distributed.ReduceOp.MAX)
+        max_rank_difference = (weight_max - weight_min).abs().max().item()
+        if max_rank_difference > 1.0e-6:
+            raise RuntimeError(
+                "Bimanual actor parameters are not synchronized across GPUs: "
+                f"max difference={max_rank_difference:.6e}"
+            )
+        if self.gpu_global_rank == 0:
+            print(
+                "[BIMANUAL_PPO] distributed actor output is synchronized: "
+                f"shape={tuple(output_weight.shape)}, max_rank_difference={max_rank_difference:.6e}"
+            )
+        self._debug_bimanual_sync_printed = True

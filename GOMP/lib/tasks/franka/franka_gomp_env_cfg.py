@@ -22,6 +22,7 @@ from isaaclab.markers.config import FRAME_MARKER_CFG  # isort: skip
 from isaaclab_assets.robots.franka import FRANKA_PANDA_CFG, FRANKA_PANDA_HIGH_PD_CFG  # isort: skip
 from dataclasses import MISSING
 from isaaclab.managers.action_manager import ActionTerm
+from isaaclab.managers import EventTermCfg, SceneEntityCfg
 
 from lib.tasks import mdp
 from lib.tasks.gomp_env_cfg import GOMPEnvCfg, GOMPUnseenEnvCfg, GOMPActionCurriEnvCfg
@@ -43,6 +44,21 @@ def _env_vec3(name: str, default: list[float]) -> list[float]:
     if len(values) != 3:
         raise ValueError(f"{name} must be three comma-separated values, got: {raw_value}")
     return values
+
+
+def _env_vec4(name: str, default: list[float]) -> list[float]:
+    raw_value = os.environ.get(name)
+    if raw_value is None:
+        values = default
+    else:
+        values = [float(value.strip()) for value in raw_value.split(",")]
+    if len(values) != 4:
+        raise ValueError(f"{name} must be four comma-separated values, got: {raw_value}")
+    quat = torch.tensor(values, dtype=torch.float64)
+    norm = torch.linalg.vector_norm(quat)
+    if norm <= 1.0e-8:
+        raise ValueError(f"{name} must be a non-zero wxyz quaternion")
+    return (quat / norm).tolist()
 
 
 def _robotiq_closed_position_rad() -> float:
@@ -132,9 +148,76 @@ class ClippedDifferentialInverseKinematicsActionCfg(DifferentialInverseKinematic
 @configclass
 class FrankaGOMPEnv(GOMPEnvCfg):
 
+    def _load_second_robot(self, robot_cfg: ArticulationCfg):
+        """Clone the configured robot onto the right side of the table.
+
+        The second articulation is a permanent scene member on this branch.
+        Its PPO action is intentionally deferred to the next implementation
+        stage, so the environment action dimension remains six for now.
+        """
+        # In this task +Y is the table's right side. Keep X/Z and orientation
+        # identical to the first Franka so the two bases are side by side.
+        second_pos = _env_vec3("GOMP_SECOND_ROBOT_POS", [0.0, 0.9525, 0.0])
+        second_rot = _env_vec4(
+            "GOMP_SECOND_ROBOT_ROT_WXYZ",
+            [1.0, 0.0, 0.0, 0.0],
+        )
+        second_robot_cfg = robot_cfg.replace(prim_path="{ENV_REGEX_NS}/Robot_2")
+        second_robot_cfg.init_state.pos = second_pos
+        second_robot_cfg.init_state.rot = second_rot
+        self.scene.robot_2 = second_robot_cfg
+
+        # Keep the second arm deterministic across episode resets until its
+        # own action and randomized reset are introduced in the next stages.
+        self.events.reset_robot_2 = EventTermCfg(
+            func=mdp.reset_robot_to_default,
+            mode="reset",
+            params={
+                "asset_cfg": SceneEntityCfg("robot_2"),
+                "reset_joint_targets": True,
+                "reset_type": "default",
+            },
+        )
+        print(
+            "[INFO] Loaded fixed second robot: "
+            f"prim={{ENV_REGEX_NS}}/Robot_2 pos={second_pos} rot_wxyz={second_rot}"
+        )
+
+    def _load_second_ee_frame(
+        self,
+        base_prim_path: str,
+        target_prim_path: str,
+        ee_frame_offset: OffsetCfg,
+    ):
+        """Create the end-effector frame sensor for ``robot_2``."""
+        marker_cfg = FRAME_MARKER_CFG.copy()
+        marker_cfg.markers["frame"].scale = (0.1, 0.1, 0.1)
+        marker_cfg.prim_path = "/Visuals/FrameTransformer_2"
+        self.scene.ee_frame_2 = FrameTransformerCfg(
+            prim_path=base_prim_path,
+            debug_vis=self.ee_debug_vis,
+            visualizer_cfg=marker_cfg,
+            target_frames=[
+                FrameTransformerCfg.FrameCfg(
+                    prim_path=target_prim_path,
+                    name="end_effector_2",
+                    offset=ee_frame_offset,
+                ),
+            ],
+        )
+
+    def _load_second_arm_action(self):
+        """Mirror the first Differential IK action onto ``robot_2``.
+
+        ``ActionsCfg`` declares ``arm_action`` before ``arm_action_2``, so the
+        ActionManager layout is always [robot: 0:6, robot_2: 6:12].
+        """
+        self.actions.arm_action_2 = self.actions.arm_action.replace(asset_name="robot_2")
+
     def _load_robot_custom(self):
         # Set Franka as robot
         self.scene.robot = FRANKA_PANDA_CFG_CUSTOM.replace(prim_path="{ENV_REGEX_NS}/Robot")
+        self._load_second_robot(self.scene.robot)
         # Set actions for the specific robot type (franka)
 
         # this is specific to specific ursd/usd
@@ -160,6 +243,7 @@ class FrankaGOMPEnv(GOMPEnvCfg):
                 (max_pos, max_pos, max_pos, max_ori, max_ori, max_ori)  # max values
             ),
         )
+        self._load_second_arm_action()
 
         # Listens to the required transforms
         marker_cfg = FRAME_MARKER_CFG.copy()
@@ -177,6 +261,11 @@ class FrankaGOMPEnv(GOMPEnvCfg):
                     offset=ee_offset,
                 ),
             ],
+        )
+        self._load_second_ee_frame(
+            base_prim_path="{ENV_REGEX_NS}/Robot_2/panda_link0",
+            target_prim_path="{ENV_REGEX_NS}/Robot_2/panda_link7",
+            ee_frame_offset=ee_offset,
         )
 
     def _load_robot(self):
@@ -236,6 +325,7 @@ class FrankaGOMPEnv(GOMPEnvCfg):
                 damping=float(os.environ.get("GOMP_ROBOTIQ_DAMPING", "1000.0")),
             )
             self.scene.robot = ROBOT_CFG
+            self._load_second_robot(ROBOT_CFG)
 
             ee_offset_pos = _env_vec3("GOMP_EE_OFFSET_POS", [0.0, 0.0, 0.14])
             ee_offset = OffsetCfg(pos=ee_offset_pos)
@@ -259,6 +349,7 @@ class FrankaGOMPEnv(GOMPEnvCfg):
                     (max_pos, max_pos, max_pos, max_ori, max_ori, max_ori),
                 ),
             )
+            self._load_second_arm_action()
 
             marker_cfg = FRAME_MARKER_CFG.copy()
             marker_cfg.markers["frame"].scale = (0.1, 0.1, 0.1)
@@ -275,12 +366,18 @@ class FrankaGOMPEnv(GOMPEnvCfg):
                     ),
                 ],
             )
+            self._load_second_ee_frame(
+                base_prim_path=f"{{ENV_REGEX_NS}}/Robot_2{robot_root}/panda_link0",
+                target_prim_path=f"{{ENV_REGEX_NS}}/Robot_2{ee_target_prim}",
+                ee_frame_offset=ee_frame_offset,
+            )
             return
 
         # Set Franka as robot
         ROBOT_CFG = FRANKA_PANDA_HIGH_PD_CFG.replace(prim_path="{ENV_REGEX_NS}/Robot")
         ROBOT_CFG.init_state.joint_pos["panda_finger_joint.*"] = 0.00
         self.scene.robot = ROBOT_CFG
+        self._load_second_robot(ROBOT_CFG)
         # Set actions for the specific robot type (franka)
 
         # this is specific to specific ursd/usd
@@ -301,6 +398,7 @@ class FrankaGOMPEnv(GOMPEnvCfg):
                 (max_pos, max_pos, max_pos, max_ori, max_ori, max_ori)  # max values
             ),
         )
+        self._load_second_arm_action()
 
         # Listens to the required transforms
         marker_cfg = FRAME_MARKER_CFG.copy()
@@ -317,6 +415,11 @@ class FrankaGOMPEnv(GOMPEnvCfg):
                     offset=ee_offset,
                 ),
             ],
+        )
+        self._load_second_ee_frame(
+            base_prim_path="{ENV_REGEX_NS}/Robot_2/panda_link0",
+            target_prim_path="{ENV_REGEX_NS}/Robot_2/panda_hand",
+            ee_frame_offset=ee_offset,
         )
 
     def _mass_scale_dr(self, meta_data):

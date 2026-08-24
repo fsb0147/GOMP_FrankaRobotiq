@@ -263,7 +263,16 @@ class ICPNet(nn.Module):
         # Concatenate context token.
         tokens = []
         if cfg.keys:
-            tokens = [self.tokenizes[k](ctx[k].reshape(x.shape[0], -1)) for k in cfg.keys]
+            tokens = []
+            for key, context_dim in cfg.keys.items():
+                # A context key may contain multiple entities. For example,
+                # bimanual hand_state has shape [B, 2, 9]. Apply the same
+                # pretrained tokenizer to each entity and flatten only the
+                # entity/query axes into the token sequence.
+                context = ctx[key].reshape(x.shape[0], -1, context_dim)
+                context_tokens = self.tokenizes[key](context)
+                context_tokens = context_tokens.reshape(x.shape[0], -1, self.cfg.encoder_channel)
+                tokens.append(context_tokens)
 
         # print("tokens:", tokens[0].shape)
         # ctx = th.cat([ctx[k] for k in cfg.keys], dim=-1)
@@ -283,8 +292,9 @@ class ICPNet(nn.Module):
         if cfg.ignore_zero:
             key_padding_mask = einops.rearrange(p == 0, '... p d -> ... (p d)').all(dim=-1)
 
+            num_context_tokens = sum(token.shape[-2] for token in tokens)
             pad_prefix = th.zeros(*key_padding_mask.shape[:-1],
-                                  len(tokens),
+                                  num_context_tokens,
                                   dtype=key_padding_mask.dtype,
                                   device=key_padding_mask.device)
             key_padding_mask = th.cat([pad_prefix, key_padding_mask], dim=-1)

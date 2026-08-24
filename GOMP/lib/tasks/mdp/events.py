@@ -113,21 +113,19 @@ def reset_object_target_state(
     obj_to_w[:, :3, :3] = obj_rotmat
     obj_to_w[:, :3, 3] = obj_pos
 
-    grasps = env.pre_computed_grasps[env_ids]
-    idx = torch.randint(grasps.shape[1], (grasps.shape[0],), device=grasps.device)
-    grasp_to_obj = grasps[torch.arange(grasps.shape[0]), idx]  # [N, 4, 4]
-
-    # apply obj pose to grasp
-    grasp_to_w = obj_to_w @ grasp_to_obj
-
     if env.configured_target_quat is not None:
         # JSON orientations are absolute object orientations in the environment/world frame.
-        configured_quat = env.configured_target_quat[env_ids]
-        configured_rotmat = math_utils.matrix_from_quat(configured_quat)
-        configured_obj_to_w = torch.eye(4, device=asset.device).unsqueeze(0).repeat(len(env_ids), 1, 1)
-        configured_obj_to_w[:, :3, :3] = configured_rotmat
-        T = configured_obj_to_w @ torch.linalg.inv(obj_to_w)
+        target_obj_quat = env.configured_target_quat[env_ids]
+        target_obj_rotmat = math_utils.matrix_from_quat(target_obj_quat)
+        target_grasp = None
+        target_obj_T = None
     else:
+        grasps = env.pre_computed_grasps[env_ids]
+        idx = torch.randint(grasps.shape[1], (grasps.shape[0],), device=grasps.device)
+        grasp_to_obj = grasps[torch.arange(grasps.shape[0]), idx]  # [N, 4, 4]
+
+        # apply obj pose to grasp
+        grasp_to_w = obj_to_w @ grasp_to_obj
         rot_180_x = torch.tensor([[1, 0, 0, 0], [0, -1, 0, 0], [0, 0, -1, 0], [0, 0, 0, 1]],
                                  dtype=torch.float32,
                                  device=asset.device).unsqueeze(0).repeat(len(env_ids), 1, 1)
@@ -151,10 +149,10 @@ def reset_object_target_state(
             matrix_stable_align[:, :3, :3] = rotmat_stable_align
             T = matrix_stable_align @ T
 
-    target_grasp = T @ grasp_to_w
-    target_obj_T = T @ obj_to_w
-    target_obj_rotmat = target_obj_T[:, :3, :3]
-    target_obj_quat = math_utils.quat_from_matrix(target_obj_rotmat)
+        target_grasp = T @ grasp_to_w
+        target_obj_T = T @ obj_to_w
+        target_obj_rotmat = target_obj_T[:, :3, :3]
+        target_obj_quat = math_utils.quat_from_matrix(target_obj_rotmat)
 
     if random_init_xy:
         xy_min = env.obj_operate_range["min"]
@@ -165,7 +163,7 @@ def reset_object_target_state(
         target_obj_xy = env.obj_init_position[env_ids]  # (N, 2)
 
     obj_pcd = env.obj_pcd_from_mesh[env_ids]  # (N, M, 3)
-    obj_pcd_tgt = (T[:, :3, :3] @ obj_rotmat @ obj_pcd.permute(0, 2, 1)).permute(0, 2, 1)
+    obj_pcd_tgt = (target_obj_rotmat @ obj_pcd.permute(0, 2, 1)).permute(0, 2, 1)
     target_obj_z = env.table_height - torch.min(obj_pcd_tgt[:, :, 2], dim=1).values
 
     target_obj_state = torch.cat([target_obj_xy, target_obj_z.unsqueeze(1), target_obj_quat], dim=-1)
@@ -173,8 +171,9 @@ def reset_object_target_state(
     if getattr(env, "visualize_target_position", False) and hasattr(env, "_target_frame_ops"):
         env._update_target_position_visualization(env_ids)
 
-    target_grasp[:, :3, 3] += target_obj_state[:, :3] - target_obj_T[:, :3, 3]
-    env.target_grasp[env_ids] = target_grasp
+    if target_grasp is not None and target_obj_T is not None:
+        target_grasp[:, :3, 3] += target_obj_state[:, :3] - target_obj_T[:, :3, 3]
+        env.target_grasp[env_ids] = target_grasp
 
 
 def reset_object_init_pose(

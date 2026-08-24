@@ -29,6 +29,7 @@ def reach_object_potential(
     env: GOMPRLEnv,
     object_cfg: SceneEntityCfg = SceneEntityCfg("object"),
     ee_frame_cfg: SceneEntityCfg = SceneEntityCfg("ee_frame"),
+    previous_ee_state_attr: str = "previous_ee_state",
     use_potential: bool = True,
     k_1: float = 0.302,
     k_2: float = 243.12,
@@ -44,7 +45,13 @@ def reach_object_potential(
 
     if use_potential:
         prev_obj_pos: torch.Tensor = env.previous_obj_state[:, :3]  # (num_envs, 3)
-        prev_ee_pos: torch.Tensor = env.previous_ee_state[:, :3]  # (num_envs, 3)
+        previous_ee_state = getattr(env, previous_ee_state_attr, None)
+        if previous_ee_state is None:
+            raise RuntimeError(
+                f"{previous_ee_state_attr} is unavailable; configure the matching ee_state observation "
+                "with record_previous=True"
+            )
+        prev_ee_pos: torch.Tensor = previous_ee_state[:, :3]  # (num_envs, 3)
 
         curr_dist = torch.norm(curr_obj_pos - curr_ee_pos, dim=-1)
         prev_dist = torch.norm(prev_obj_pos - prev_ee_pos, dim=-1)
@@ -71,6 +78,78 @@ def reach_object_potential(
     if max_reward is not None and max_reward > 0.0:
         rwd_reach = torch.clamp(rwd_reach, min=-max_reward, max=max_reward)
     return rwd_reach
+
+
+def bimanual_reach_object_potential(
+    env: GOMPRLEnv,
+    object_cfg: SceneEntityCfg = SceneEntityCfg("object"),
+    ee_frame_cfg: SceneEntityCfg = SceneEntityCfg("ee_frame"),
+    ee_frame_cfg_2: SceneEntityCfg = SceneEntityCfg("ee_frame_2"),
+    previous_ee_state_attr: str = "previous_ee_state",
+    previous_ee_state_attr_2: str = "previous_ee_state_2",
+    k_1: float = 0.302,
+    k_2: float = 243.12,
+    gamma: float = 0.995,
+    eps: float = 1.0e-12,
+    max_reward: float = 2.5,
+):
+    """Reward simultaneous approach using a geometric-mean joint potential.
+
+    The individual potentials are non-negative.  Taking their geometric mean
+    before temporal differencing couples the arms without taking a square root
+    of the signed, per-step potential rewards.
+    """
+    object_asset: RigidObject = env.scene[object_cfg.name]
+    ee_frame: FrameTransformer = env.scene[ee_frame_cfg.name]
+    ee_frame_2: FrameTransformer = env.scene[ee_frame_cfg_2.name]
+
+    curr_obj_pos = object_asset.data.root_pos_w - env.scene.env_origins
+    curr_ee_pos = ee_frame.data.target_pos_w[..., 0, :] - env.scene.env_origins
+    curr_ee_pos_2 = ee_frame_2.data.target_pos_w[..., 0, :] - env.scene.env_origins
+
+    previous_ee_state = getattr(env, previous_ee_state_attr, None)
+    previous_ee_state_2 = getattr(env, previous_ee_state_attr_2, None)
+    if previous_ee_state is None or previous_ee_state_2 is None:
+        missing = [
+            attr
+            for attr, state in (
+                (previous_ee_state_attr, previous_ee_state),
+                (previous_ee_state_attr_2, previous_ee_state_2),
+            )
+            if state is None
+        ]
+        raise RuntimeError(
+            f"Missing previous end-effector state(s): {', '.join(missing)}; "
+            "configure both ee_state observations with record_previous=True"
+        )
+
+    prev_obj_pos: torch.Tensor = env.previous_obj_state[:, :3]
+    prev_ee_pos: torch.Tensor = previous_ee_state[:, :3]
+    prev_ee_pos_2: torch.Tensor = previous_ee_state_2[:, :3]
+
+    curr_dist = torch.norm(curr_obj_pos - curr_ee_pos, dim=-1)
+    curr_dist_2 = torch.norm(curr_obj_pos - curr_ee_pos_2, dim=-1)
+    prev_dist = torch.norm(prev_obj_pos - prev_ee_pos, dim=-1)
+    prev_dist_2 = torch.norm(prev_obj_pos - prev_ee_pos_2, dim=-1)
+
+    potential_curr = exp_potential(curr_dist, k_1, k_2, gamma)
+    potential_curr_2 = exp_potential(curr_dist_2, k_1, k_2, gamma)
+    potential_prev = exp_potential(prev_dist, k_1, k_2, gamma)
+    potential_prev_2 = exp_potential(prev_dist_2, k_1, k_2, gamma)
+
+    # The factor 2 preserves the independent-reward scale when both arms have
+    # the same potential: 2 * sqrt(phi * phi) == 2 * phi.
+    joint_potential_curr = 2.0 * torch.sqrt(
+        torch.clamp(potential_curr * potential_curr_2, min=0.0) + eps
+    )
+    joint_potential_prev = 2.0 * torch.sqrt(
+        torch.clamp(potential_prev * potential_prev_2, min=0.0) + eps
+    )
+    reward = gamma * joint_potential_curr - joint_potential_prev
+
+    if max_reward is not None and max_reward > 0.0:
+        reward = torch.clamp(reward, min=-max_reward, max=max_reward)
+    return reward
 
 
 def manip_object_auto_softsticky(

@@ -89,12 +89,20 @@ class OnPolicyRunner(OnPolicyRunner_rsl):
             self.env.common_step_counter = value
 
     def save(self, path: str, infos=None):
+        actor = self.alg.policy.actor
         # -- Save model
         saved_dict = {
             "model_state_dict": self.alg.policy.state_dict(),
             "optimizer_state_dict": self.alg.optimizer.state_dict(),
             "iter": self.current_learning_iteration,
             "infos": infos,
+            "gomp_checkpoint_metadata": {
+                "schema_version": 1,
+                "task_type": "bimanual_teacher_ppo",
+                "num_actions": int(actor.num_actions),
+                "num_arm_actions": int(actor.num_arm_actions),
+                "num_gripper_actions": int(actor.num_gripper_actions),
+            },
         }
         # -- Save RND model if used
         if hasattr(self.alg, "rnd") and self.alg.rnd:
@@ -135,6 +143,34 @@ class OnPolicyRunner(OnPolicyRunner_rsl):
             return adapted
 
         loaded_dict = torch.load(path, weights_only=False, map_location=map_location)
+        expected_num_actions = int(self.alg.policy.actor.num_actions)
+        metadata = loaded_dict.get("gomp_checkpoint_metadata")
+        checkpoint_num_actions = None
+        if metadata is not None:
+            checkpoint_num_actions = int(metadata.get("num_actions", -1))
+        else:
+            # Older checkpoints have no metadata. Their policy noise vector
+            # still provides the action dimension for strict resume checks.
+            model_state = loaded_dict.get("model_state_dict", {})
+            for noise_key in ("log_std", "std"):
+                if noise_key in model_state:
+                    checkpoint_num_actions = int(model_state[noise_key].numel())
+                    break
+        if checkpoint_num_actions is not None and checkpoint_num_actions != expected_num_actions:
+            message = (
+                f"Checkpoint action dimension is {checkpoint_num_actions}, but this bimanual policy "
+                f"requires {expected_num_actions}. Start a new dual-arm run or use non-strict "
+                "model-weight loading for selective transfer."
+            )
+            if strict:
+                raise ValueError(message)
+            print(f"[WARNING] {message}")
+        elif metadata is not None:
+            print(
+                "[BIMANUAL_CHECKPOINT] validated metadata: "
+                f"actions={metadata['num_actions']}, arm={metadata['num_arm_actions']}, "
+                f"gripper={metadata['num_gripper_actions']}"
+            )
         # -- Load model
         if strict:
             resumed_training = self.alg.policy.load_state_dict(loaded_dict["model_state_dict"], strict=True)
@@ -157,7 +193,16 @@ class OnPolicyRunner(OnPolicyRunner_rsl):
                     self.alg.rnd_optimizer.load_state_dict(loaded_dict["rnd_optimizer_state_dict"])
             # -- load current learning iteration
             if resumed_training:
-                self.current_learning_iteration = loaded_dict["iter"]
-                common_steps = self.cfg["num_steps_per_env"] * loaded_dict["iter"]
+                checkpoint_iteration = int(loaded_dict["iter"])
+                # A checkpoint named model_N is written after iteration N has
+                # completed, so resume from N + 1 instead of repeating N.
+                self.current_learning_iteration = checkpoint_iteration + 1
+                common_steps = self.cfg["num_steps_per_env"] * self.current_learning_iteration
                 self._set_env_common_step_counter(common_steps)
-        return loaded_dict["infos"]
+                print(
+                    "[BIMANUAL_CHECKPOINT] resume position: "
+                    f"completed_iteration={checkpoint_iteration}, "
+                    f"next_iteration={self.current_learning_iteration}, "
+                    f"common_steps={common_steps}"
+                )
+        return loaded_dict.get("infos")

@@ -226,32 +226,43 @@ class GeneralManipActor(nn.Module):
         super().__init__()
         in_dim = 128
         self.num_actions = num_actions
-        if num_actions > 6:
-            self.actor_net = MLP([in_dim, 64, num_actions - 1],
-                                 'elu',
-                                 False,
-                                 False,
-                                 use_ln=True,
-                                 bias=True,
-                                 pre_ln_bias=True)
-            self.gripper_net = MLP([in_dim, 64, 1], 'tanh', False, False, use_ln=True, bias=True, pre_ln_bias=True)
-        else:
-            self.actor_net = MLP([in_dim, 64, num_actions],
-                                 'elu',
-                                 False,
-                                 False,
-                                 use_ln=True,
-                                 bias=True,
-                                 pre_ln_bias=True)
+        self.num_arm_actions = int(getattr(cfg, "num_arm_actions", num_actions))
+        self.num_gripper_actions = int(getattr(cfg, "num_gripper_actions", 0))
+        configured_actions = self.num_arm_actions + self.num_gripper_actions
+        if configured_actions != num_actions:
+            raise ValueError(
+                "Actor action layout does not match the environment: "
+                f"num_arm_actions={self.num_arm_actions} + "
+                f"num_gripper_actions={self.num_gripper_actions} != num_actions={num_actions}"
+            )
+        self.actor_net = MLP([in_dim, 64, self.num_arm_actions],
+                             'elu',
+                             False,
+                             False,
+                             use_ln=True,
+                             bias=True,
+                             pre_ln_bias=True)
+        if self.num_gripper_actions > 0:
+            self.gripper_net = MLP([in_dim, 64, self.num_gripper_actions],
+                                   'tanh',
+                                   False,
+                                   False,
+                                   use_ln=True,
+                                   bias=True,
+                                   pre_ln_bias=True)
+        logger.info(
+            "Bimanual actor action layout: "
+            f"arm actions={self.num_arm_actions}, gripper actions={self.num_gripper_actions}, "
+            f"total={self.num_actions}"
+        )
         logger.info(f"{type(self).__name__} has {param_size(self)}M parameters")
 
     def forward(self, obs):
-        if self.num_actions > 6:
-            arm_action = self.actor_net(obs["backbone"]["features"])
-            gripper_action = self.gripper_net(obs["backbone"]["features"])
-            return torch.cat([arm_action, gripper_action], dim=-1)
-        else:
-            return self.actor_net(obs["backbone"]["features"])
+        arm_action = self.actor_net(obs["backbone"]["features"])
+        if self.num_gripper_actions == 0:
+            return arm_action
+        gripper_action = self.gripper_net(obs["backbone"]["features"])
+        return torch.cat([arm_action, gripper_action], dim=-1)
 
 
 class GeneralManipCritic(nn.Module):
@@ -272,21 +283,31 @@ class StateDependentCrossFeatNet(nn.Module):
     from a linear projection of the current task specification.
     """
 
-    def __init__(self, ctx_dim=9 + 6 + 14, query_keys=['object_goal', 'last_action', 'robot_state']):
+    def __init__(
+        self,
+        ctx_dim=9 + 6 + 14,
+        query_keys=("object_goal", "last_action", "robot_state"),
+        token_dim=128,
+        num_query=16,
+    ):
         super().__init__()
-        dim_in = [17, 128]
-        num_query = 16
         self.query_keys = query_keys
-        emb_dim = 128
-        # dim_out = 2096
-        in_dim: int = (dim_in[-1])
-        self.to_q = MultiHeadLinear(ctx_dim, num_query, emb_dim, unbind=False)
-        self.to_kv = MultiHeadLinear(in_dim, 2, emb_dim, unbind=True)
+        self.ctx_dim = ctx_dim
+        self.token_dim = token_dim
+        self.num_query = num_query
+        self.to_q = MultiHeadLinear(ctx_dim, num_query, token_dim, unbind=False)
+        self.to_kv = MultiHeadLinear(token_dim, 2, token_dim, unbind=True)
         self._attn = None
         self.cat_query = False
         self.cat_ctx = True
         if self.cat_ctx and self.cat_query:
             raise ValueError("both cat_ctx and cat_query cannot be true!")
+        if self.cat_query:
+            self.output_dim = 2 * num_query * token_dim
+        elif self.cat_ctx:
+            self.output_dim = num_query * token_dim + ctx_dim
+        else:
+            self.output_dim = num_query * token_dim
         logger.info(f"{type(self).__name__} has {param_size(self)}M parameters")
 
     def forward(self, x: torch.Tensor, ctx: Dict[str, torch.Tensor]) -> torch.Tensor:
@@ -322,32 +343,66 @@ class GeneralManipBackbone(nn.Module):
     def __init__(self, cfg):
         super().__init__()
 
+        self.num_arms = int(getattr(cfg, "num_arms", 2))
+        self.hand_state_dim = int(getattr(cfg, "hand_state_dim", 9))
+        self.joint_state_dim = int(getattr(cfg, "joint_state_dim", 14))
+        self.arm_action_dim = int(getattr(cfg, "arm_action_dim", 6))
+        self.num_object_tokens = int(getattr(cfg, "num_object_tokens", 16))
+        self.token_dim = int(getattr(cfg, "token_dim", 128))
+        self.num_state_queries = int(getattr(cfg, "num_state_queries", 16))
+        self._debug_shapes = os.getenv("GOMP_DEBUG_BIMANUAL_NETWORK", "0") == "1"
+        self._debug_shapes_printed = False
+        if self.num_arms != 2:
+            raise ValueError(f"This branch requires exactly two arms, got num_arms={self.num_arms}")
+
         self.input_position = getattr(cfg, "input_position", False)
         self.auto_target = True if hasattr(cfg, 'auto_target') and cfg.auto_target else False
+        joint_context_dim = self.num_arms * self.joint_state_dim
+        action_context_dim = self.num_arms * self.arm_action_dim
         if self.auto_target:
             self.use_goal_embed = True if hasattr(cfg, 'use_goal_embed') and cfg.use_goal_embed else False
             if self.use_goal_embed:
-                feat_dim = 2077 - 9 + 128
-                ctx_dim = 128 + 6 + 14
-                query_keys = ['object_goal_embed', 'last_action', 'robot_state']
-                self.goal_pose_embed = nn.Embedding(1, 128)
+                ctx_dim = self.token_dim + action_context_dim + joint_context_dim
+                query_keys = [
+                    'object_goal_embed',
+                    'last_action',
+                    'last_action_2',
+                    'robot_state',
+                    'robot_state_2',
+                ]
+                self.goal_pose_embed = nn.Embedding(1, self.token_dim)
             else:
-                feat_dim = 2077 - 9
-                ctx_dim = 6 + 14
-                query_keys = ['last_action', 'robot_state']
+                ctx_dim = action_context_dim + joint_context_dim
+                query_keys = ['last_action', 'last_action_2', 'robot_state', 'robot_state_2']
             if self.input_position:
-                feat_dim += 2
                 ctx_dim += 2
                 query_keys.append('object_init_position')
         else:
-            feat_dim = 2077
-            ctx_dim = 9 + 6 + 14
-            query_keys = ['object_goal', 'last_action', 'robot_state']
+            ctx_dim = 9 + action_context_dim + joint_context_dim
+            query_keys = [
+                'object_goal',
+                'last_action',
+                'last_action_2',
+                'robot_state',
+                'robot_state_2',
+            ]
 
         self.icp_net: nn.Module = get_icp_model(train_icp=cfg.train_icp)
-        self.state_encoder = StateDependentCrossFeatNet(ctx_dim=ctx_dim, query_keys=query_keys)
+        self.state_encoder = StateDependentCrossFeatNet(
+            ctx_dim=ctx_dim,
+            query_keys=query_keys,
+            token_dim=self.token_dim,
+            num_query=self.num_state_queries,
+        )
+        feat_dim = self.state_encoder.output_dim
         self.mlp0 = MLP((feat_dim, 512, 256), 'elu', True, False, use_ln=True, bias=True, pre_ln_bias=True)
-        self.mlp1 = MLP((256 + 6, 128), 'elu', True, False, use_ln=True, bias=True, pre_ln_bias=True)
+        self.mlp1 = MLP((256 + action_context_dim, 128),
+                        'elu',
+                        True,
+                        False,
+                        use_ln=True,
+                        bias=True,
+                        pre_ln_bias=True)
 
         logger.info(f"{type(self).__name__} has {param_size(self)}M parameters")
 
@@ -364,18 +419,47 @@ class GeneralManipBackbone(nn.Module):
         return goal_pose_embed
 
     def forward(self, obs):
+        for key in ("ee_state", "ee_state_2"):
+            actual_dim = obs["robot_state"][key].shape[-1]
+            if actual_dim != self.hand_state_dim:
+                raise ValueError(f"{key} must have {self.hand_state_dim} values, got {actual_dim}")
+        for key in ("joint_state", "joint_state_2"):
+            actual_dim = obs["robot_state"][key].flatten(1).shape[-1]
+            if actual_dim != self.joint_state_dim:
+                raise ValueError(f"{key} must flatten to {self.joint_state_dim} values, got {actual_dim}")
+        for key in ("last_action", "last_action_2"):
+            actual_dim = obs["robot_state"][key].shape[-1]
+            if actual_dim != self.arm_action_dim:
+                raise ValueError(f"{key} must have {self.arm_action_dim} values, got {actual_dim}")
+
+        hand_states = torch.stack(
+            [
+                obs["robot_state"]["ee_state"],
+                obs["robot_state"]["ee_state_2"],
+            ],
+            dim=1,
+        )
         _, icp_embed = self.icp_net(
             obs["object_state"]["object_pcd"],
-            {"hand_state": obs["robot_state"]["ee_state"]},
-        )  # [N, 17, 128]
+            {"hand_state": hand_states},
+        )  # [N, 2 + 16, 128]
+        expected_tokens = self.num_arms + self.num_object_tokens
+        if icp_embed.shape[-2:] != (expected_tokens, self.token_dim):
+            raise ValueError(
+                "Unexpected ICP token shape: "
+                f"expected (*, {expected_tokens}, {self.token_dim}), got {tuple(icp_embed.shape)}"
+            )
+        object_tokens = icp_embed[:, -self.num_object_tokens:, :]
 
         if self.auto_target:
             encoder_input_dict = {
                 "last_action": obs["robot_state"]["last_action"],
+                "last_action_2": obs["robot_state"]["last_action_2"],
                 "robot_state": obs["robot_state"]["joint_state"].flatten(1, 2),
+                "robot_state_2": obs["robot_state"]["joint_state_2"].flatten(1, 2),
             }  # [N, M]
             if self.use_goal_embed:
-                goal_pose_embed = self.goal_pose_embedding(icp_embed[:, 1:, :])  # [N, 16, 128]
+                goal_pose_embed = self.goal_pose_embedding(object_tokens)  # [N, 16, 128]
                 encoder_input_dict["object_goal_embed"] = goal_pose_embed  # [N, M]
             if self.input_position:
                 encoder_input_dict["object_init_position"] = obs["object_state"]["object_init_position"]
@@ -385,14 +469,33 @@ class GeneralManipBackbone(nn.Module):
                 icp_embed, {
                     "object_goal": obs["object_state"]["object_goal"],
                     "last_action": obs["robot_state"]["last_action"],
+                    "last_action_2": obs["robot_state"]["last_action_2"],
                     "robot_state": obs["robot_state"]["joint_state"].flatten(1, 2),
+                    "robot_state_2": obs["robot_state"]["joint_state_2"].flatten(1, 2),
                 })  # [N, M]
         features = self.mlp0(icp_embed_query)  # [N, 256]
-        features = self.mlp1(torch.cat([features, obs["robot_state"]["last_action"]], dim=-1))  # [N, 128]
+        dual_last_action = torch.cat(
+            [
+                obs["robot_state"]["last_action"],
+                obs["robot_state"]["last_action_2"],
+            ],
+            dim=-1,
+        )
+        features = self.mlp1(torch.cat([features, dual_last_action], dim=-1))  # [N, 128]
+        if self._debug_shapes and not self._debug_shapes_printed:
+            logger.info(
+                "Bimanual backbone shapes: "
+                f"hand_states={tuple(hand_states.shape)}, "
+                f"icp_embed={tuple(icp_embed.shape)}, "
+                f"object_tokens={tuple(object_tokens.shape)}, "
+                f"dual_last_action={tuple(dual_last_action.shape)}, "
+                f"features={tuple(features.shape)}"
+            )
+            self._debug_shapes_printed = True
         backbone_td = {
             "features": features,
             "icp_embed": icp_embed,
-            "z_g": icp_embed[:, 1:, :].mean(dim=1),  # coarse object latent for contrastive use
+            "z_g": object_tokens.mean(dim=1),  # coarse object latent for contrastive use
         }
 
         obs["backbone"] = TensorDict(backbone_td, batch_size=features.shape[0])

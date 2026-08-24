@@ -9,7 +9,7 @@ from tqdm import tqdm
 import pickle
 from typing import TYPE_CHECKING, List
 
-from pxr import Gf, UsdGeom
+from pxr import Gf, Usd, UsdGeom
 import isaaclab.utils.math as math_utils
 import isaacsim.core.utils.bounds as bounds_utils
 from isaaclab.envs import ManagerBasedRLEnv
@@ -36,27 +36,36 @@ class GOMPRLEnv(ManagerBasedRLEnv):
         if self.random_object_friction or self.random_table_friction:
             self._setup_material_buckets(cfg)
 
-        if self.use_dumped_grasp:
-            self._load_grasp_reference_dumped(cfg)
-        else:
-            assert False, "Recommend using dumped grasps for faster initialization and better reproducibility. (Set use_dumped_grasp to True)"
-            self._load_grasp_reference(cfg)
+        if self.configured_target_quat is None:
+            if self.use_dumped_grasp:
+                self._load_grasp_reference_dumped(cfg)
+            else:
+                assert False, (
+                    "Recommend using dumped grasps for faster initialization and better reproducibility. "
+                    "(Set use_dumped_grasp to True)"
+                )
+                self._load_grasp_reference(cfg)
 
-        if self.mirror_grasps:
-            pre_computed_grasps_mirrored = self.pre_computed_grasps.clone()
-            # mirror 180 degrees along self Z axis
-            rot_z_180 = torch.tensor([
-                [-1, 0, 0, 0],
-                [0, -1, 0, 0],
-                [0, 0, 1, 0],
-                [0, 0, 0, 1],
-            ],
-                                     dtype=torch.float32,
-                                     device=cfg.sim.device).unsqueeze(0)
-            # pre_computed_grasps_mirrored = rot_z_180 @ pre_computed_grasps_mirrored
-            pre_computed_grasps_mirrored = pre_computed_grasps_mirrored @ rot_z_180
-            self.pre_computed_grasps = torch.cat([self.pre_computed_grasps, pre_computed_grasps_mirrored],
-                                                 dim=1)  # (N, 2G, 4, 4)
+            if self.mirror_grasps:
+                pre_computed_grasps_mirrored = self.pre_computed_grasps.clone()
+                # mirror 180 degrees along self Z axis
+                rot_z_180 = torch.tensor([
+                    [-1, 0, 0, 0],
+                    [0, -1, 0, 0],
+                    [0, 0, 1, 0],
+                    [0, 0, 0, 1],
+                ],
+                                         dtype=torch.float32,
+                                         device=cfg.sim.device).unsqueeze(0)
+                # pre_computed_grasps_mirrored = rot_z_180 @ pre_computed_grasps_mirrored
+                pre_computed_grasps_mirrored = pre_computed_grasps_mirrored @ rot_z_180
+                self.pre_computed_grasps = torch.cat([self.pre_computed_grasps, pre_computed_grasps_mirrored],
+                                                     dim=1)  # (N, 2G, 4, 4)
+        else:
+            print(
+                "[INFO] Configured target orientations are active; "
+                "skipping grasp cache loading and generation."
+            )
         if self.auto_target:
             self._preprocess_auto_target(cfg)
 
@@ -103,6 +112,7 @@ class GOMPRLEnv(ManagerBasedRLEnv):
         self.object_semantic_id = None  # auto compute when first used
 
         self.previous_ee_state = None
+        self.previous_ee_state_2 = None
         self.previous_obj_state = None
 
     def _load_target_pose_config(self, cfg: GOMPEnvCfg):
@@ -194,7 +204,7 @@ class GOMPRLEnv(ManagerBasedRLEnv):
         xy_min = self.obj_operate_range["min"].detach().cpu().tolist()
         xy_max = self.obj_operate_range["max"].detach().cpu().tolist()
         env_origins = self.scene.env_origins.detach().cpu().tolist()
-        marker_z = self.table_height + 0.004
+        marker_z = self.table_height + 0.03
 
         for env_id, origin in enumerate(env_origins):
             points = [
@@ -211,7 +221,7 @@ class GOMPRLEnv(ManagerBasedRLEnv):
             marker.CreateWrapAttr(UsdGeom.Tokens.periodic)
             marker.CreateCurveVertexCountsAttr([len(points)])
             marker.CreatePointsAttr(points)
-            marker.CreateWidthsAttr([0.006])
+            marker.CreateWidthsAttr([0.02])
             marker.SetWidthsInterpolation(UsdGeom.Tokens.constant)
             marker.CreateDisplayColorPrimvar(UsdGeom.Tokens.constant).Set([Gf.Vec3f(0.1, 1.0, 0.1)])
 
@@ -361,21 +371,12 @@ class GOMPRLEnv(ManagerBasedRLEnv):
                              device=self.device).unsqueeze(0))
 
             obj_prim = stage.GetPrimAtPath(obj_prim_path)
-            if obj_prim.GetTypeName() != "Mesh":
-                mesh_prim = None
-                for child in obj_prim.GetChildren():
-                    if child.GetTypeName() == "Mesh":
-                        mesh_prim = child
-                        break
-                    elif child.GetName() == "geometry":
-                        for grandchild in child.GetChildren():
-                            if grandchild.GetTypeName() == "Mesh":
-                                mesh_prim = grandchild
-                                break
-                if mesh_prim is None:
-                    raise RuntimeError(f"No Mesh found under {obj_prim_path}")
-            else:
-                mesh_prim = obj_prim
+            mesh_prim = next(
+                (prim for prim in Usd.PrimRange(obj_prim) if prim.GetTypeName() == "Mesh"),
+                None,
+            )
+            if mesh_prim is None:
+                raise RuntimeError(f"No Mesh found under {obj_prim_path}")
             mesh = UsdGeom.Mesh(mesh_prim)
             vertices = np.array(mesh.GetPointsAttr().Get())  # (N, 3)
             face_vertex_indices = np.array(mesh.GetFaceVertexIndicesAttr().Get(), dtype=np.int64)
@@ -422,30 +423,31 @@ class GOMPRLEnv(ManagerBasedRLEnv):
                                 └── geometry
                                     └── Mesh
             """
-            if obj_prim.GetTypeName() != "Mesh":
-                check = False
-                for child in obj_prim.GetChildren():
-                    if child.GetTypeName() == "Mesh":
-                        xform = UsdGeom.Xformable(mesh_prim)
-                        transform_matrix = xform.GetLocalTransformation()  # 4x4 Gf.Matrix4d
-                        transform_matrix = np.array(transform_matrix)
-                        vertices_h = np.concatenate([vertices, np.ones((vertices.shape[0], 1))], axis=1)
-                        vertices_transformed = (transform_matrix @ vertices_h.T).T[:, :3]
-                        check = True
-                        break
-                    elif child.GetName() == "geometry":
-                        geom_xform = UsdGeom.Xformable(child)
-                        mesh_xform = UsdGeom.Xformable(mesh_prim)
-                        T_obj_geom = np.array(geom_xform.GetLocalTransformation())
-                        T_geom_mesh = np.array(mesh_xform.GetLocalTransformation())
-                        T_obj_mesh = T_obj_geom @ T_geom_mesh
-                        vertices_h = np.concatenate([vertices, np.ones((vertices.shape[0], 1))], axis=1)
-                        vertices_transformed = (T_obj_mesh @ vertices_h.T).T[:, :3]
-                        check = True
-                        break
-                assert check, f"No Mesh found under {obj_prim_path}"
-            else:
+            if obj_prim.GetTypeName() == "Mesh":
                 vertices_transformed = vertices
+            else:
+                # Accumulate every local transform between Object and Mesh.
+                # USD assets in this dataset do not all use the same hierarchy:
+                # some use Object/geometry/Mesh, while others add a named Xform.
+                prim_chain = []
+                current_prim = mesh_prim
+                while current_prim and current_prim != obj_prim:
+                    prim_chain.append(current_prim)
+                    current_prim = current_prim.GetParent()
+                if current_prim != obj_prim:
+                    raise RuntimeError(
+                        f"Mesh {mesh_prim.GetPath()} is not a descendant of {obj_prim_path}"
+                    )
+
+                transform_matrix = np.eye(4, dtype=np.float64)
+                for prim in reversed(prim_chain):
+                    transform_matrix = transform_matrix @ np.array(
+                        UsdGeom.Xformable(prim).GetLocalTransformation()
+                    )
+                vertices_h = np.concatenate(
+                    [vertices, np.ones((vertices.shape[0], 1))], axis=1
+                )
+                vertices_transformed = (transform_matrix @ vertices_h.T).T[:, :3]
 
             xform = UsdGeom.Xformable(obj_prim)
             scale_attr = xform.GetPrim().GetAttribute("xformOp:scale")

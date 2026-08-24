@@ -240,12 +240,9 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
     # wrap around environment for rsl-rl
     env = RslRlVecEnvWrapper(env, clip_actions=agent_cfg.clip_actions)
 
-    if env.num_actions == 7:
-        use_gripper = True
-        env.num_actions = env.num_actions - 1  # adjust for gripper action
-        print(f"[INFO] Adjusted action dimension to {env.num_actions} to account for gripper action.")
-    else:
-        use_gripper = False
+    if env.num_actions != 12:
+        raise ValueError(f"The fixed bimanual task requires 12 environment actions, got {env.num_actions}")
+    print("[BIMANUAL_PLAY] action layout validated: arm1=0:6, arm2=6:12, total=12")
 
     print(f"[INFO]: Loading model checkpoint from: {resume_path}")
     # load previously trained model
@@ -308,6 +305,7 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
     timestep = 0
     debug_actions = os.environ.get("GOMP_DEBUG_ACTIONS", "0") == "1"
     debug_every = max(1, int(os.environ.get("GOMP_DEBUG_EVERY", "100")))
+    max_play_steps = max(0, int(os.environ.get("GOMP_PLAY_MAX_STEPS", "0")))
     print_episode_results = os.environ.get("GOMP_PRINT_EPISODE_RESULTS", "1") == "1"
     debug_step = 0
     debug_initial_joint_pos = None
@@ -328,8 +326,10 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
             actions = policy(obs)
             if isinstance(actions, tuple):
                 actions = actions[0]
-            if use_gripper:
-                actions = torch.cat([actions, torch.zeros((env.num_envs, 1), device=actions.device) - 1.0], dim=1)
+            if actions.shape[-1] != env.num_actions:
+                raise RuntimeError(
+                    f"Inference policy produced {actions.shape[-1]} actions; expected {env.num_actions}"
+                )
             if debug_actions and debug_step % debug_every == 0:
                 robot = env.unwrapped.scene["robot"]
                 joint_pos = robot.data.joint_pos.detach()
@@ -440,6 +440,9 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
             if timestep == args_cli.video_length:
                 break
         debug_step += 1
+        if max_play_steps > 0 and debug_step >= max_play_steps:
+            print(f"[BIMANUAL_PLAY] completed requested inference steps: {debug_step}")
+            break
 
         # time delay for real-time evaluation
         sleep_time = dt - (time.time() - start_time)

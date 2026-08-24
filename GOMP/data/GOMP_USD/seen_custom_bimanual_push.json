@@ -1,0 +1,62 @@
+[
+    {
+        "id": 1,
+        "usd_path": "/home/shubao/OM/Mesh/isaaclab_il/21/isaaclab_il_mesh_21/gomp_isaaclab_il_mesh_21.usd",
+        "scale": [
+            1.0,
+            1.0,
+            1.0
+        ],
+        "source_usd_path": "/home/shubao/OM/Mesh/isaaclab_il/21/isaaclab_il_mesh_21/gomp_isaaclab_il_mesh_21.usd"
+    },
+    {
+        "id": 2,
+        "usd_path": "/home/shubao/OM/Mesh/isaaclab_il/67/isaaclab_il_mesh_67/gomp_isaaclab_il_mesh_67.usd",
+        "scale": [
+            1.0,
+            1.0,
+            1.0
+        ],
+        "source_usd_path": "/home/shubao/OM/Mesh/isaaclab_il/67/isaaclab_il_mesh_67/gomp_isaaclab_il_mesh_67.usd"
+    },
+    {
+        "id": 3,
+        "usd_path": "/home/shubao/OM/Mesh/isaaclab_il/77/isaaclab_il_mesh_77/gomp_isaaclab_il_mesh_77.usd",
+        "scale": [
+            1.0,
+            1.0,
+            1.0
+        ],
+        "source_usd_path": "/home/shubao/OM/Mesh/isaaclab_il/77/isaaclab_il_mesh_77/gomp_isaaclab_il_mesh_77.usd"
+    },
+    {
+        "id": 4,
+        "usd_path": "/home/shubao/OM/Mesh/isaaclab_il/78/isaaclab_il_mesh_78/gomp_isaaclab_il_mesh_78.usd",
+        "scale": [
+            1.0,
+            1.0,
+            1.0
+        ],
+        "source_usd_path": "/home/shubao/OM/Mesh/isaaclab_il/78/isaaclab_il_mesh_78/gomp_isaaclab_il_mesh_78.usd"
+    },
+    {
+        "id": 5,
+        "usd_path": "/home/shubao/OM/Mesh/isaaclab_il/81/isaaclab_il_mesh_81/gomp_isaaclab_il_mesh_81.usd",
+        "scale": [
+            1.0,
+            1.0,
+            1.0
+        ],
+        "source_usd_path": "/home/shubao/OM/Mesh/isaaclab_il/81/isaaclab_il_mesh_81/gomp_isaaclab_il_mesh_81.usd"
+    },
+    {
+        "id": 6,
+        "usd_path": "/home/shubao/OM/Mesh/isaaclab_il/86/isaaclab_il_mesh_86/gomp_isaaclab_il_mesh_86.usd",
+        "scale": [
+            1.0,
+            1.0,
+            1.0
+        ],
+        "source_usd_path": "/home/shubao/OM/Mesh/isaaclab_il/86/isaaclab_il_mesh_86/gomp_isaaclab_il_mesh_86.usd"
+    }
+]

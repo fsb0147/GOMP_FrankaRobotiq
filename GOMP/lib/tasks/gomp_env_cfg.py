@@ -30,8 +30,11 @@ class GeneralManipSceneCfg(InteractiveSceneCfg):
     """Configuration for the scene with a robotic arm."""
     # robots: will be populated by agent env cfg
     robot: ArticulationCfg = MISSING
-    # end-effector sensor: will be populated by agent env cfg
+    # This branch is a fixed bimanual task, so both robots and both
+    # end-effector sensors are populated by the Franka environment config.
+    robot_2: ArticulationCfg = MISSING
     ee_frame: FrameTransformerCfg = MISSING
+    ee_frame_2: FrameTransformerCfg = MISSING
     # target object: will be populated by agent env cfg
     object: RigidObjectCfg | DeformableObjectCfg = MISSING
 
@@ -87,6 +90,23 @@ class ObservationsAutoCfg():
             "record_previous": True,
         })
         last_action = ObsTerm(func=mdp.last_action, params={"action_name": "arm_action"})
+        joint_state_2 = ObsTerm(
+            func=mdp.joint_state,
+            params={
+                "asset_cfg": SceneEntityCfg("robot_2"),
+                "include_vel": True,
+            },
+        )
+        ee_state_2 = ObsTerm(
+            func=mdp.ee_state,
+            params={
+                "ee_frame_cfg": SceneEntityCfg("ee_frame_2"),
+                "rotation_mode": "rot6d",
+                "record_previous": True,
+                "previous_state_attr": "previous_ee_state_2",
+            },
+        )
+        last_action_2 = ObsTerm(func=mdp.last_action, params={"action_name": "arm_action_2"})
 
         def __post_init__(self):
             self.enable_corruption = True
@@ -116,8 +136,9 @@ class ObservationsAutoCfg():
 class ActionsCfg:
     """Action specifications for the MDP."""
 
-    # will be set by agent env cfg
+    # Both terms are populated by the bimanual Franka environment config.
     arm_action: mdp.JointPositionActionCfg | mdp.DifferentialInverseKinematicsActionCfg = MISSING
+    arm_action_2: mdp.JointPositionActionCfg | mdp.DifferentialInverseKinematicsActionCfg = MISSING
     # gripper_action: mdp.BinaryJointPositionActionCfg = MISSING
 
 
@@ -138,11 +159,11 @@ class CommandsCfg:
 @configclass
 class RewardsAutoCfg():
     """Reward terms for the MDP."""
-    reaching_object = RewTerm(func=mdp.reach_object_potential,
+    reaching_object = RewTerm(func=mdp.bimanual_reach_object_potential,
                               params={
                                   "object_cfg": SceneEntityCfg("object"),
                                   "ee_frame_cfg": SceneEntityCfg("ee_frame"),
-                                  "use_potential": True,
+                                  "ee_frame_cfg_2": SceneEntityCfg("ee_frame_2"),
                                   "k_1": 0.3,
                                   "k_2": 200.0,
                               },
@@ -163,6 +184,17 @@ class RewardsAutoCfg():
         params={
             "robot_cfg": SceneEntityCfg(
                 "robot",
+                joint_names=["panda_joint[1-7]"],
+            ),
+        },
+        weight=-1e-4,
+    )
+
+    energy_penalty_2 = RewTerm(
+        func=mdp.energy_penalty,
+        params={
+            "robot_cfg": SceneEntityCfg(
+                "robot_2",
                 joint_names=["panda_joint[1-7]"],
             ),
         },
@@ -251,14 +283,17 @@ class EventAutoCfg():
         mode="reset",
         params={
             "pose_range": {
-                "x": (-0.1, 0.1),
-                "y": (-0.25, 0.25),
+                "x": (-0.3, 0.3),
+                "y": (0.3525, 0.6),
                 "z": (0.0, 0.0),
                 # "roll": (-math.pi, math.pi),
                 # "pitch": (-math.pi, math.pi),
                 "yaw": (-math.pi, math.pi),
             },
-            "roll_choices": (0.0, math.pi / 2, math.pi, -math.pi / 2),
+            # Keep the object upright at reset.  Retain a non-empty choice
+            # tuple so reset_object_init_pose still recomputes the root Z from
+            # the rotated bounding box and places the object on the table.
+            "roll_choices": (0.0,),
             "velocity_range": {},
             "asset_cfg": SceneEntityCfg("object", body_names="Object"),
         },
@@ -309,6 +344,17 @@ class CurriculumAutoActionCfg:
                                 "end_max_ori": 0.03,
                                 "edit_clip": True,
                             })
+    action_scale_2 = CurrTerm(func=mdp.curricul_action_scale,
+                              params={
+                                  "term_name": "arm_action_2",
+                                  "start_steps": 10000,
+                                  "end_steps": 100000,
+                                  "start_max_pos": 0.06,
+                                  "start_max_ori": 0.05,
+                                  "end_max_pos": 0.02,
+                                  "end_max_ori": 0.03,
+                                  "edit_clip": True,
+                              })
 
 
 @configclass
@@ -340,7 +386,7 @@ class GOMPEnvCfg(ManagerBasedRLEnvCfg):
         [-0.3, -torch.pi / 6, -0.2, -2.7432, -0.3335, 1.5269, -torch.pi / 2, 0.0, 0.0],
         [0.3, -torch.pi / 12, 0.2, -1.5237, 0.3335, 2.5744, torch.pi / 2, 0.0, 0.0],
     ]
-    obj_operate_range: List[List[float]] = [[0.4, -0.25], [0.6, 0.25]]
+    obj_operate_range: List[List[float]] = [[0.2, 0.3525], [0.8, 0.6]]
     obj_default_height: float = 0.2  # default height to init object above table before computing z axis
     obj_begin_x: float = 0.5
     num_points: int = 512

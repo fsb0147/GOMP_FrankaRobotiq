@@ -1,0 +1,745 @@
+双臂 PPO 训练改造计划
+=====================
+
+一、当前状态
+------------
+
+当前场景已经可以加载两条相同的 Franka + Robotiq 机械臂：
+
+1. 第一条机械臂名称为 robot。
+2. 第二条机械臂名称为 robot_2。
+3. 第二条机械臂默认位置为 (0.0, 0.9525, 0.0)。
+4. 两条机械臂朝向相同、并排放置。
+5. 两条机械臂都已接入 Differential IK、reset 和物理碰撞。
+6. 当前 PPO Actor 输出 12 维动作，前 6 维控制第一臂，后 6 维控制第二臂。
+7. 当前 teacher 的 backbone 已融合双臂观测；奖励当前使用已恢复的 V2 几何平均联合势函数和两臂能耗惩罚。
+
+
+二、推荐的双臂 PPO 方案
+----------------------
+
+建议采用“集中式双臂 PPO”：
+
+1. 使用一个 Actor 同时控制两条机械臂。
+2. 使用一个 Critic 评价两条机械臂完成共同任务的效果。
+3. 两条机械臂共享物体状态、物体点云和目标状态。
+4. Actor 输出 12 维动作：
+
+   前 6 维：第一条机械臂末端位姿增量。
+   后 6 维：第二条机械臂末端位姿增量。
+
+动作排列固定为：
+
+    action[:, 0:6]  -> robot
+    action[:, 6:12] -> robot_2
+
+第一版继续保持两个 Robotiq 夹爪固定闭合，不将夹爪加入 PPO 动作。
+如果以后需要分别控制两个夹爪，再将动作从 12 维扩展到 14 维。
+
+不建议第一版直接使用两个彼此独立的 PPO。两条机械臂操作同一个物体时，集中式策略更容易共享物体信息、分配任务并计算共同奖励。
+
+
+三、整体数据流
+--------------
+
+    物体状态、目标状态、物体点云
+                    +
+        第一臂状态 + 第二臂状态
+                    |
+                    v
+             双臂共享 Backbone
+                    |
+                    v
+               128 维融合特征
+                    |
+           +--------+--------+
+           |                 |
+           v                 v
+    Actor 输出 12 维     Critic 输出价值
+
+
+四、第一步：在当前分支固化双臂场景基础结构
+----------------------------------------
+
+当前分支专门用于双臂任务，不再保留单臂兼容模式，也不需要另外注册一个单臂/双臂切换任务。
+
+直接在当前 FrankaGOMPEnv 中固定启用以下场景元素：
+
+1. robot
+2. robot_2
+3. ee_frame
+4. ee_frame_2
+
+本步骤先完成双臂资产、末端传感器和 reset 基础结构。arm_action_2 在下一步接入。
+
+具体修改内容：
+
+1. 删除 GOMP_ENABLE_SECOND_ROBOT 对第二臂是否加载的控制。
+2. 每次创建当前环境时都加载 robot_2。
+3. 将 robot_2 从可选场景成员改为当前任务的固定成员。
+4. 为第二臂创建独立的 ee_frame_2。
+5. 为第二臂创建独立的 reset 事件。
+6. 保留 GOMP_SECOND_ROBOT_POS 和 GOMP_SECOND_ROBOT_ROT_WXYZ，用于调整第二臂安装位姿。
+
+主要涉及文件：
+
+1. GOMP/lib/tasks/gomp_env_cfg.py
+2. GOMP/lib/tasks/franka/franka_gomp_env_cfg.py
+
+本步骤验收标准：
+
+1. scene.articulations 中同时存在 robot 和 robot_2。
+2. scene.sensors 中同时存在 ee_frame 和 ee_frame_2。
+3. 两条机械臂在每次 reset 后都恢复到正确初始状态。
+4. 当前分支启动时不再需要设置 GOMP_ENABLE_SECOND_ROBOT=1。
+5. GUI 中始终能够看到两条机械臂。
+
+
+五、第二步：接入第二条机械臂动作
+--------------------------------
+
+实施状态：已完成。
+
+为第二条机械臂新增 arm_action_2：
+
+    arm_action_2 = ClippedDifferentialInverseKinematicsActionCfg(
+        asset_name="robot_2",
+        joint_names=["panda_joint.*"],
+        body_name="panda_hand",
+        ...
+    )
+
+arm_action_2 应与 arm_action 使用相同的：
+
+1. Differential IK 控制器。
+2. 末端偏置。
+3. 位置动作缩放。
+4. 姿态动作缩放。
+5. 动作裁剪范围。
+
+动作 curriculum 也需要同时修改 arm_action 和 arm_action_2，避免训练后期只有第一臂的动作尺度发生变化。
+
+本步骤逐项测试：
+
+1. zero 模式向完整 12 维动作写入零，确认两臂都不主动运动。
+2. random 模式随机采样完整 12 维动作，确认两臂都能运动。
+3. 检查两臂 IK、碰撞和 NaN。
+4. 确认环境动作形状为 (num_envs, 12)。
+5. 确认动作布局固定为 arm_action=action[:, 0:6]、arm_action_2=action[:, 6:12]。
+
+
+六、第三步：加入第二条机械臂末端传感器
+--------------------------------------
+
+新增 ee_frame_2，目标资产为 robot_2，并使用与第一臂相同的末端 body 和 TCP offset。
+
+需要注意：
+
+1. ee_frame 和 ee_frame_2 必须使用不同的场景名称。
+2. 两个 FrameTransformer 的可视化 prim 路径不能冲突。
+3. 两个末端状态统一转换到环境局部坐标系，便于网络直接比较两臂与物体的位置。
+
+本步骤验收标准：
+
+1. GUI 中可以分别显示两条机械臂的末端坐标轴。
+2. 移动第一臂时，只有 ee_frame 更新。
+3. 移动第二臂时，只有 ee_frame_2 更新。
+4. reset 后两个末端传感器都立即更新且没有无效数值。
+
+
+七、第四步：构建双臂观测
+------------------------
+
+实施状态：已完成。
+
+建议保留第一臂现有字段名称，新增带 _2 后缀的第二臂字段。
+
+双臂 teacher 观测建议为：
+
+1. joint_state：第一臂关节位置和速度，形状为 (N, 7, 2)。
+2. ee_state：第一臂末端状态，形状为 (N, 9)。
+3. last_action：第一臂上一动作，形状为 (N, 6)。
+4. joint_state_2：第二臂关节位置和速度，形状为 (N, 7, 2)。
+5. ee_state_2：第二臂末端状态，形状为 (N, 9)。
+6. last_action_2：第二臂上一动作，形状为 (N, 6)。
+7. object_state：物体状态，保持当前结构。
+8. object_pcd：物体点云，保持当前结构。
+9. object_init_position：物体初始位置或目标相关输入，保持当前结构。
+
+last_action_2 必须明确读取 action_name="arm_action_2"。
+
+本步骤验收标准：
+
+1. 两臂观测值不同，并与 GUI 中的实际姿态一致。
+2. 所有观测均为有限值，不出现 NaN 或 Inf。
+3. reset 后两臂关节和末端观测正确恢复。
+4. last_action 和 last_action_2 分别对应两段 6 维动作。
+
+
+八、第五步：修改 Backbone，真正融合双臂状态
+--------------------------------------------
+
+这是整个改造中最关键的一步。
+
+实施状态：已完成并通过 1 环境、1 次 PPO iteration 的前向与反向验收。
+
+实际实现：
+
+1. 同一个预训练 hand tokenizer 分别编码两臂 ee_state，生成 2 个 hand token。
+2. ICP 输出为 2 个 hand token + 16 个物体 token，形状为 (N, 18, 128)。
+3. cross-attention 查询同时包含两臂关节状态、两臂上一动作和目标信息。
+4. 删除 2077 等单臂硬编码输入维度，改为根据 token、状态和动作配置自动计算。
+5. Actor 显式配置 num_arm_actions=12、num_gripper_actions=0，不再使用 num_actions>6 猜测夹爪动作。
+6. 增加可选 GOMP_DEBUG_BIMANUAL_NETWORK=1 检查，输出网络形状及两个动作分支的梯度范数。
+
+实测结果：
+
+    hand_states=(1, 2, 9)
+    icp_embed=(1, 18, 128)
+    object_tokens=(1, 16, 128)
+    dual_last_action=(1, 12)
+    backbone features=(1, 128)
+    Actor action=(1, 12)
+    arm1 输出层梯度范数=2.073086
+    arm2 输出层梯度范数=2.384407
+
+当前 backbone 写死了单臂输入：
+
+1. 一个 9 维 hand_state。
+2. 一个 14 维关节位置/速度状态。
+3. 一个 6 维上一动作。
+4. ICP 默认只生成一个机械臂状态 token。
+5. 多处网络输入维度使用 2077 等硬编码值。
+
+双臂版本需要加入：
+
+    hand_state_1：9 维
+    hand_state_2：9 维
+    joint_state_1：14 维
+    joint_state_2：14 维
+    last_action_1：6 维
+    last_action_2：6 维
+
+推荐让点云编码器生成：
+
+1. 16 个物体点云 token。
+2. 1 个第一臂 hand token。
+3. 1 个第二臂 hand token。
+
+然后通过 cross-attention 融合：
+
+1. 物体几何特征。
+2. 第一臂位置、姿态和关节状态。
+3. 第二臂位置、姿态和关节状态。
+4. 物体目标。
+5. 两臂上一动作。
+
+需要删除 2077 等硬编码输入维度，改为根据以下信息自动计算：
+
+1. 点云 token 数量。
+2. token 特征维度。
+3. 双臂状态维度。
+4. 目标特征维度。
+5. 上一动作维度。
+
+还必须修复 GeneralManipActor 中的以下判断：
+
+    if num_actions > 6:
+
+当前代码会把所有大于 6 维的动作误认为“手臂动作加一个夹爪动作”。
+如果直接设置 num_actions=12，它会错误地构建 11 维手臂输出和 1 维夹爪输出。
+
+建议改成显式配置：
+
+    num_arm_actions = 12
+    num_gripper_actions = 0
+
+如果以后控制两个夹爪，再设置：
+
+    num_arm_actions = 12
+    num_gripper_actions = 2
+
+本步骤验收标准：
+
+1. backbone features 形状为 (N, 128)。
+2. Actor 输出形状为 (N, 12)。
+3. Critic 输出形状为 (N, 1)。
+4. Actor 前 6 维和后 6 维输出都有非零梯度。
+5. 双臂输入发生变化时，backbone 输出也会变化。
+
+
+九、第六步：修改观测归一化
+--------------------------
+
+实施状态：已完成。
+
+当前采用的最终方案：
+
+1. ee_state 和 ee_state_2 都使用相同的固定归一化参数。
+2. 两臂末端位置都在环境局部坐标系中表示，因此相同的世界位置必须映射为相同的归一化值。
+3. object_pcd 的位置也使用相同的 (0.5, 0.0, 0.15) 均值和 (0.4, 0.4, 0.4) 标准差，保持手部状态与物体点云的空间缩放一致。
+4. joint_state_2 和 last_action_2 继续使用 running normalization。
+
+固定参数为：
+
+    ee_state:
+        mean = (0.5, 0.0, 0.15, 0, 0, 0, 0, 0, 0)
+        std  = (0.4, 0.4, 0.4, 1, 1, 1, 1, 1, 1)
+
+    ee_state_2:
+        mean = (0.5, 0.0, 0.15, 0, 0, 0, 0, 0, 0)
+        std  = (0.4, 0.4, 0.4, 1, 1, 1, 1, 1, 1)
+
+曾经使用过的方案是 ee_state 固定归一化、ee_state_2 使用 running normalization。该方案已取消，因为两个 hand token 共用同一个 tokenizer，并且都需要与环境坐标系中的物体点云融合。改变归一化结构后必须从头训练，不能直接续训包含 ee_state_2 running 统计量的旧 checkpoint。
+
+本步骤验收标准：
+
+1. 归一化后的两臂状态数值尺度接近。
+2. 不出现特别大的归一化值。
+3. 双卡训练时归一化统计同步方式与现有实现一致。
+
+
+十、第七步：修改双臂奖励
+------------------------
+
+实施状态：当前代码已从 V3 回退并恢复奖励版本 V2（几何平均联合势函数）。
+
+奖励公式累计出现过 4 套。如果只计算双臂改造阶段，则实际迭代了 3 个双臂版本：V1、V2、V3。物体目标位姿奖励 R_object 在这些版本中保持不变，主要变化发生在两臂接近奖励以及第二臂能耗惩罚。
+
+版本 V0：原始单臂奖励
+~~~~~~~~~~~~~~~~~~~~~~~~
+
+这是双臂奖励改造前的基线：
+
+    R = 0.2 * R_reach1
+      + R_object
+      - 1e-4 * E1
+
+特点：
+
+1. 只有第一臂接近物体奖励。
+2. 只有第一臂能耗惩罚。
+3. 第二臂即使存在于场景中，也没有任务奖励信号。
+
+版本 V1：两个独立接近奖励
+~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+新增第二臂接近物体奖励和第二臂能耗惩罚：
+
+    R = 0.2 * R_reach1
+      + 0.2 * R_reach2
+      + R_object
+      - 1e-4 * E1
+      - 1e-4 * E2
+
+其中：
+
+1. R_reach1 使用 ee_frame 和 previous_ee_state。
+2. R_reach2 使用 ee_frame_2 和 previous_ee_state_2。
+3. E1、E2 分别统计两条机械臂 panda_joint1 至 panda_joint7 的 |torque * joint_velocity|。
+4. 两个独立奖励能让每条机械臂都有清晰的接近学习信号，但不能保证两臂同时接近或同时推动。
+
+版本 V2：几何平均联合势函数（当前代码，已恢复）
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+将两个独立接近奖励替换成一个联合势函数。先计算两臂各自的非负接近势能：
+
+    Phi_i(d_i) = 0.3 * 0.995 ** (200 * d_i)
+
+然后计算：
+
+    Phi_joint = 2 * sqrt(Phi_1 * Phi_2 + epsilon)
+
+    R_joint_reach = 0.995 * Phi_joint_current - Phi_joint_previous
+
+总奖励为：
+
+    R = 0.2 * R_joint_reach
+      + R_object
+      - 1e-4 * E1
+      - 1e-4 * E2
+
+前面的系数 2 用于在 Phi_1=Phi_2 时保持与 V1 相近的奖励尺度。
+
+对应实验：
+
+    2026-08-20_18-05-12_Bimanual-JointReach-SeenCustom-2048Total-2GPU-30000Iter-MB8-Seed123
+
+实验结果：
+
+1. model_16000 附近滑动成功率约 60.8%，最好滑动成功率约 61.2%。
+2. 超时率约 38.6%，掉落率约 0.6%。
+3. 第一臂能耗明显高于第二臂，推理截图表现为一条机械臂主导、另一条机械臂距离物体较远。
+4. 几何平均可以提高任务成功率，但不能证明策略学会了双臂同时推动。
+5. 对指数势函数取几何平均，本质上主要取决于两臂距离的平均值；一条机械臂靠近仍可补偿另一条机械臂较远。
+
+版本 V3：归一化 soft-min 联合势函数（历史实验，已回退）
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+为了让较远机械臂成为瓶颈，将几何平均改成归一化 soft-min：
+
+    softmin(Phi_1, Phi_2)
+        = -tau * [log(exp(-Phi_1/tau) + exp(-Phi_2/tau)) - log(2)]
+
+当前：
+
+    tau = 0.005
+
+    Phi_joint = 2 * softmin(Phi_1, Phi_2)
+
+    R_joint_reach = 0.995 * Phi_joint_current - Phi_joint_previous
+
+总奖励仍为：
+
+    R = 0.2 * R_joint_reach
+      + R_object
+      - 1e-4 * E1
+      - 1e-4 * E2
+
+代码强制 tau > 0。tau=-0.005 会反转 soft-min 方向，因此没有采用负温度。
+
+对应实验：
+
+    2026-08-21_10-24-54_Bimanual-SoftMinTau005-SeenCustom-2048Total-2GPU-30000Iter-MB8-DefaultCurriculum-Seed123
+
+约 4957 iteration 时的结果：
+
+1. 最近 200 轮成功率约 3.16%。
+2. 超时率约 96.79%。
+3. 最好滑动 200 轮成功率约 5.61%，之后没有保持。
+4. 联合接近奖励和物体操作奖励持续为负。
+5. 两臂能耗持续下降，策略逐渐选择少动并等待超时。
+6. 默认稳定速度课程将在 iteration 5000 左右才开始，因此前 4957 轮没有学起来不能归因于课程过早收紧。
+7. tau=0.005 太接近严格 min，较近机械臂的个体接近信号几乎消失，导致双臂协调探索和信用分配困难。
+
+当前结论：
+
+1. V2 能学会物体目标任务，但没有形成可靠的双臂同步推动。
+2. V3 约束更强，但训练早期基本失败，不建议按当前配置继续到 30000 iteration。
+3. 当前代码已经从 V3 回退到 V2；V3 仅保留为历史实验记录。
+4. 下一版建议采用独立接近势函数与 soft-min 的混合奖励，而不是只保留 soft-min：
+
+       Phi_joint = (1 - lambda) * (Phi_1 + Phi_2)
+                 + lambda * 2 * softmin(Phi_1, Phi_2)
+
+   建议初始参数：lambda=0.5、tau=0.005。
+5. 混合奖励目前只是建议，尚未实现，因此不计入已实现版本数量。
+6. 当前仍未加入双接触奖励、两侧接触点奖励、双臂相对姿态奖励或接触传感器；即使任务成功，也不能仅凭成功率认定为双臂同时推动。
+
+当前目标范围为：
+
+    X 属于 [0.2, 0.8]
+    Y 属于 [0.3525, 0.6]
+
+物体初始 XY 区域与目标 XY 区域保持一致。
+
+该区域位于两条机械臂之间，作为当前双臂任务的共同工作区域。
+
+需要注意：
+
+如果任务只要求“任意一条机械臂完成任务”，PPO 仍可能在部分区域忽略另一条机械臂。
+如果目标是真正的双臂同步协作，则后续还需要：
+
+1. 双接触奖励。
+2. 两臂相对姿态奖励。
+3. 单臂无法独立操作的大物体。
+4. 必须两臂共同保持的约束或目标。
+
+本步骤当前验收标准：
+
+1. 两臂接近势能都能正确计算且不出现 NaN。
+2. 较远机械臂靠近时，soft-min 联合接近奖励增加。
+3. 较近机械臂单独继续靠近时，奖励主要受较远机械臂限制。
+4. 两臂能耗均被计入惩罚。
+5. 新奖励必须通过短程训练验证，而不能只验证数学公式和前向计算。
+
+
+十一、第八步：PPO 配置与 checkpoint 兼容
+----------------------------------------
+
+实施状态：已完成。
+
+实际实现：
+
+1. GeneralManipPPO 固定校验环境、动作分布、rollout storage 和 mini-batch 均为 12 维动作。
+2. checkpoint 新增双臂元数据：schema_version、task_type、num_actions=12、num_arm_actions=12、num_gripper_actions=0。
+3. 严格加载时校验 checkpoint 动作维度；旧单臂 6 维 checkpoint 会给出明确错误，不会误恢复。
+4. checkpoint 保存并恢复模型、optimizer、iteration 和全部观测归一化统计。
+   恢复时从 checkpoint 已完成 iteration 的下一轮开始，避免重复训练最后一轮。
+5. 双卡调试模式会在参数更新后比较两张卡的 Actor 输出层，确认参数同步。
+6. play_ppo.py 删除单臂夹爪维度修补，固定要求环境和策略都输出 12 维动作。
+7. 增加 GOMP_PLAY_MAX_STEPS，可用于有限步推理验收。
+
+实测结果：
+
+    rollout storage: steps=10, envs=1, actions=12
+    checkpoint metadata: actions=12, arm=12, gripper=0
+    checkpoint log_std shape=(12,)
+    checkpoint optimizer param_groups=1
+    checkpoint 完成 iteration=1 后，严格恢复位置为 next_iteration=2、common_steps=20
+    恢复后从 Learning iteration 2/3 成功继续完成一次 PPO 更新
+    双卡 Actor 输出层 shape=(12, 64)
+    双卡更新后最大参数差=0.000000e+00
+    play_ppo 成功加载 checkpoint 并完成 5 步 12 维动作推理
+
+PPO storage 通常会根据环境 num_actions=12 自动扩展，但必须检查：
+
+1. Actor 均值形状为 (batch, 12)。
+2. 动作标准差形状为 (12,)。
+3. rollout action 形状为 (steps, envs, 12)。
+4. PPO mini-batch 中动作仍为 12 维。
+5. 双卡梯度同步包含所有双臂网络参数。
+6. play_ppo.py 不再对双臂动作做错误的夹爪维度处理。
+
+原单臂 checkpoint 无法严格完整加载，因为：
+
+1. Actor 输出从 6 维变为 12 维。
+2. 观测归一化字段和维度发生改变。
+3. Backbone 增加了第二臂 token 和状态输入。
+
+可以选择性迁移以下参数：
+
+1. 点云编码器。
+2. ICP 的物体编码部分。
+3. 输入输出形状没有变化的 Backbone 层。
+
+必须重新初始化：
+
+1. Actor 输出层。
+2. 第二臂状态编码层。
+3. 新增的双臂融合层。
+4. 新增观测的归一化统计量。
+
+建议双臂 teacher 第一轮从新 run 开始训练，不直接覆盖单臂训练日志。
+
+
+十二、第九步：分阶段验证和训练
+--------------------------------
+
+阶段 A：1 个环境，不加载 PPO
+
+目标：验证动作、传感器和观测。
+
+检查：
+
+1. 第一臂单独运动。
+2. 第二臂单独运动。
+3. 两臂同时运动。
+4. action_shape=(1, 12)。
+5. 所有观测形状正确且没有 NaN。
+
+阶段 B：8 个环境，开启 GUI
+
+目标：验证 reset、碰撞、操作范围和目标采样。
+
+检查：
+
+1. 两臂在所有环境中都能正确 reset。
+2. 两臂不会在初始状态互相穿透。
+3. 绿色操作范围与目标采样一致。
+4. 第二臂能覆盖高 Y 区域。
+
+阶段 C：8 个环境，运行 100 至 500 次 PPO iteration
+
+目标：验证训练链路。
+
+检查：
+
+1. policy loss、value loss 和 KL 均为有限值。
+2. 前 6 维和后 6 维动作都有变化。
+3. 两个动作分支都有非零梯度。
+4. 两臂 action std 不会迅速退化为零。
+5. checkpoint 能保存并重新加载。
+
+阶段 D：128 个环境，单卡无界面训练
+
+目标：验证性能和显存。
+
+检查：
+
+1. GPU 显存占用。
+2. 系统内存占用。
+3. transitions/s。
+4. 长时间 reset 是否稳定。
+
+阶段 E：双卡正式训练
+
+目标：扩大并行环境数量并进行完整训练。
+
+需要注意：双卡下 NUM_ENVS 是每个 GPU 的环境数。
+例如 NUM_ENVS=512、NUM_GPUS=2 表示总计 1024 个环境。
+
+阶段 F：推理评估
+
+分别统计：
+
+1. 低 Y 区域成功率。
+2. 高 Y 区域成功率。
+3. 两臂工作区交界区域成功率。
+4. 第一臂动作使用率。
+5. 第二臂动作使用率。
+6. 双臂碰撞率。
+
+
+十三、训练期间建议增加的调试统计
+----------------------------------
+
+建议每隔固定 iteration 记录：
+
+1. arm1 action mean/std。
+2. arm2 action mean/std。
+3. arm1 到物体的距离。
+4. arm2 到物体的距离。
+5. arm1 actor 输出层梯度范数。
+6. arm2 actor 输出层梯度范数。
+7. 两臂碰撞次数。
+8. 各目标 Y 区间的成功率。
+
+这些指标可以发现“第二臂虽然已经接入网络，但实际上没有学习或没有被使用”的问题。
+
+
+十四、推荐实施顺序
+------------------
+
+严格按照以下顺序实施，每一步通过验收后再继续：
+
+    1. 在当前分支固化双臂场景和第二末端传感器
+    2. 接入第二臂 Differential IK 动作
+    3. 新增 ee_frame_2
+    4. 新增第二臂观测
+    5. 验证环境动作形状为 12 维
+    6. 修改 ICP 和 Backbone 双臂融合
+    7. 修改 Actor 12 维输出逻辑
+    8. 修改观测归一化
+    9. 修改双臂奖励和碰撞惩罚
+    10. 进行 1 环境无 PPO 测试
+    11. 进行 8 环境 GUI 测试
+    12. 进行小规模 PPO 测试
+    13. 进行单卡性能测试
+    14. 进行双卡正式训练
+    15. 完成双臂推理评估
+
+
+十五、第一版完成标准
+--------------------
+
+以下条件全部满足后，才认为双臂 PPO 第一版完成：
+
+1. 两条机械臂都能被 PPO 独立控制。
+2. 环境动作维度为 12。
+3. Actor 输出前 6 维控制第一臂，后 6 维控制第二臂。
+4. teacher 观测同时包含两臂关节、末端和上一动作。
+5. Backbone 真正编码并融合两臂状态，而不是只在末尾拼接无效数据。
+6. 第一臂和第二臂动作分支均有非零梯度。
+7. 两条机械臂都能获得与任务相关的奖励信号。
+8. 策略能根据目标所在 Y 区域选择合适的机械臂。
+9. 双卡 PPO 可以正常同步梯度、保存和加载 checkpoint。
+10. 当前分支无需设置启用开关即可固定加载完整双臂任务。
+
+
+十六、JSON 目标姿态模式去除 grasp cache 依赖
+------------------------------------------------
+
+实施状态：已完成并通过实际启动验收。
+
+当 GOMP_TARGET_POSE_FILE 配置有效时：
+
+1. 目标基础旋转直接来自 JSON 中的 quaternion_wxyz。
+2. 训练目标仍以基础旋转绕世界 Z 轴每 45 度生成 8 个候选姿态。
+3. 环境初始化跳过 grasp cache 加载、生成和镜像扩展。
+4. reset_object_target_state 的 JSON 路径不再访问 pre_computed_grasps。
+5. 目标 Z 仍由 JSON 目标旋转后的物体点云最低点计算，保证物体落在桌面上。
+
+未配置 GOMP_TARGET_POSE_FILE 时，保留原有 grasp cache 目标生成路径。
+
+实测结果：
+
+    GOMP_FORCE_RECOMPUTE_GRASPS=1
+    Loaded configured target orientations from target_poses.example.json
+    Configured target orientations are active; skipping grasp cache loading and generation.
+    rollout storage: steps=10, envs=1, actions=12
+    arm_1 actor gradient=4.596056e+00
+    arm_2 actor gradient=5.540020e+00
+    成功完成 1 次 PPO 更新
+
+
+十七、正式实验：V2 奖励、固定 EE 归一化、第二臂 Y=0.9525
+------------------------------------------------------------
+
+记录日期：2026-08-21。
+
+本次实验从头训练，不恢复旧 checkpoint，关键配置如下：
+
+1. 任务为固定双臂 teacher PPO，Actor 输出 12 维动作。
+2. 第二臂基座位置恢复为 (0.0, 0.9525, 0.0)，两臂朝向一致。
+3. 奖励使用 V2 几何平均联合势函数：
+
+       Phi_joint = 2 * sqrt(Phi_1 * Phi_2 + epsilon)
+
+       R = 0.2 * R_joint_reach
+         + R_object
+         - 1e-4 * E1
+         - 1e-4 * E2
+
+4. ee_state 和 ee_state_2 使用相同的固定均值和标准差。
+5. 物体集使用 seen_custom.json，目标基础旋转使用 target_poses.example.json。
+6. JSON 目标姿态模式跳过 grasp cache 生成和加载。
+7. 使用 2 张 GPU，每张 GPU 1024 个环境，总计 2048 个环境。
+8. PPO 训练 30000 iterations，num_mini_batches=8，seed=123，每 500 iterations 保存 checkpoint。
+9. 使用代码默认 stable_vel 课程：start_steps=50000，end_steps=150000；命令行不覆盖这两个参数。
+10. 正式训练关闭 GUI，日志使用 TensorBoard。
+
+本次唯一运行名：
+
+    Bimanual-V2-GeometricMean-FixedEENorm-Robot2Y09525-SeenCustom-2048Total-2GPU-30000Iter-MB8-DefaultCurriculum-Seed123
+
+与 2026-08-21_15-00-51_Robot2Y050 实验相比，本次主要恢复第二臂 Y 坐标：0.50 -> 0.9525。奖励版本、EE 归一化、物体集、PPO 主要超参数和默认课程设置保持不变。
+
+
+十八、正式实验：V2 奖励、固定 EE 归一化、第二臂 Y=0.5
+---------------------------------------------------------
+
+记录日期：2026-08-24。
+
+实验状态：正式训练配置已确定，等待训练完成后补充 TensorBoard 结果和推理验收结论。
+
+本次从头训练，不恢复旧 checkpoint，配置如下：
+
+1. 任务为固定双臂 teacher PPO，Actor 输出 12 维动作。
+2. 第二臂基座位置为 (0.0, 0.5, 0.0)，旋转为 (1.0, 0.0, 0.0, 0.0)，两臂朝向一致。
+3. 奖励使用 V2 几何平均联合势函数：
+
+       Phi_joint = 2 * sqrt(Phi_1 * Phi_2 + epsilon)
+
+       R = 0.2 * R_joint_reach
+         + R_object
+         - 1e-4 * E1
+         - 1e-4 * E2
+
+4. ee_state 和 ee_state_2 使用相同的固定均值和标准差。
+5. 物体集使用 seen_custom.json，目标基础旋转使用 target_poses.example.json。
+6. JSON 目标姿态模式跳过 grasp cache 生成和加载。
+7. 使用 2 张 GPU，每张 GPU 1024 个环境，总计 2048 个环境。
+8. 训练 30000 iterations，num_mini_batches=8，基础 seed=123，checkpoint 间隔为 500 iterations。
+9. 分布式训练的 rank 0 使用 seed=123，rank 1 使用 seed=124。
+10. 使用代码默认 stable_vel 课程：start_steps=50000，end_steps=150000，命令行不覆盖。
+11. 正式训练使用 HEADLESS=1，关闭操作区域、目标位置和 episode 打印等调试可视化。
+12. 日志使用 TensorBoard，完整训练结束时应保存 model_29999.pt。
+
+运行名：
+
+    Bimanual-V2-GeometricMean-FixedEENorm-Robot2Y050-SeenCustom-2048Total-2GPU-30000Iter-MB8-DefaultCurriculum-Seed123
+
+对照关系：
+
+1. 与第十七节 Robot2Y09525 实验相比，主要自变量是第二臂基座 Y 坐标：0.9525 -> 0.5。
+2. 奖励、观测归一化、物体集、目标姿态、并行环境数、PPO 超参数和课程参数保持不变。
+3. 2026-08-21_15-00-51_Robot2Y050 旧实验只训练到约 4075 iterations，本次目标是完整训练到 30000 iterations，不应将两者的日志混合。
+
+训练完成后需要对比的指标：
+
+1. 课程完成后的滑动成功率、超时率和掉落率。
+2. reaching_object、manip_object 和两臂能耗惩罚。
+3. 两臂能耗比例和动作使用率，判断是否仍为单臂主导。
+4. 与 Robot2Y09525 实验在相同 iteration 和相同课程阶段下的结果。
+5. 使用课程完成后的 checkpoint 进行 GUI 推理，直接观察两臂是否同时接触和推动物体。

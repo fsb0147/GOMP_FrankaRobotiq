@@ -45,10 +45,19 @@ cli_args.add_rsl_rl_args(parser)
 AppLauncher.add_app_launcher_args(parser)
 args_cli, hydra_args = parser.parse_known_args()
 
-# In distributed GUI runs, only rank 0 should create a window. Other ranks still
-# train on their assigned GPUs but run headless to avoid Vulkan present errors.
-if args_cli.distributed and not args_cli.headless and int(os.getenv("LOCAL_RANK", "0")) != 0:
-    args_cli.headless = True
+# In distributed GUI runs, only the selected rank creates a window. This is
+# useful when the display is physically attached to a GPU other than rank 0.
+if args_cli.distributed and not args_cli.headless:
+    local_rank = int(os.getenv("LOCAL_RANK", "0"))
+    world_size = int(os.getenv("WORLD_SIZE", "1"))
+    gui_local_rank = int(os.getenv("GOMP_GUI_LOCAL_RANK", "0"))
+    if gui_local_rank < 0 or gui_local_rank >= world_size:
+        raise ValueError(
+            f"GOMP_GUI_LOCAL_RANK={gui_local_rank} is outside the distributed "
+            f"rank range [0, {world_size - 1}]."
+        )
+    if local_rank != gui_local_rank:
+        args_cli.headless = True
 
 # always enable cameras to record video
 if args_cli.video:
