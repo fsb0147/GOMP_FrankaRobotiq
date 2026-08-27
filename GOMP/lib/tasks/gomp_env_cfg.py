@@ -296,20 +296,6 @@ class EventAutoCfg():
         },
     )
 
-    # Randomize the second arm's initial joints as well.  Keeping a separate
-    # event makes the two arms independent draws while preserving their
-    # distinct default root transforms (robot_2 is placed at the configured
-    # second-robot offset).
-    reset_robot_2 = EventTerm(
-        func=mdp.reset_robot_to_default,
-        mode="reset",
-        params={
-            "asset_cfg": SceneEntityCfg("robot_2"),
-            "reset_joint_targets": True,
-            "reset_type": "random",
-        },
-    )
-
     reset_object_init_pose = EventTerm(
         func=mdp.reset_object_init_pose,
         mode="reset",

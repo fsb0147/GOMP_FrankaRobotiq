@@ -11,7 +11,6 @@ memory use and stepping throughput independently of neural-network training.
 """Launch Isaac Sim before importing simulation modules."""
 
 import argparse
-import os
 import sys
 import time
 from pathlib import Path
@@ -30,12 +29,9 @@ parser.add_argument("--num_steps", type=int, default=0, help="Steps to run; zero
 parser.add_argument("--seed", type=int, default=123, help="Environment random seed.")
 parser.add_argument(
     "--action_mode",
-    choices=("zero", "random", "jsrl_guide"),
+    choices=("zero", "random"),
     default="zero",
-    help=(
-        "zero keeps both arms still; random samples the full 12-D action; jsrl_guide runs the "
-        "deterministic stage-A point-cloud guide. No network is constructed."
-    ),
+    help="zero keeps both arms still; random samples the full 12-D dual-arm action. No network is constructed.",
 )
 parser.add_argument("--print_interval", type=int, default=100, help="Print performance every N environment steps.")
 parser.add_argument(
@@ -61,51 +57,11 @@ simulation_app = app_launcher.app
 
 import gymnasium as gym
 import torch
-from pxr import Gf, UsdGeom
 
 import isaaclab_tasks  # noqa: F401
 from isaaclab_tasks.utils import parse_env_cfg
 
 from lib import tasks  # noqa: F401  # register local GOMP environments
-from lib.tasks.mdp.bimanual_jsrl_guide import BimanualJSRLGuide, BimanualJSRLGuideCfg
-
-
-def _optional_quaternion(name: str):
-    value = os.environ.get(name)
-    if not value:
-        return None
-    parts = tuple(float(part.strip()) for part in value.split(","))
-    if len(parts) != 4:
-        raise ValueError(f"{name} must contain four comma-separated WXYZ values, got: {value}")
-    return parts
-
-
-def _create_jsrl_target_markers(env):
-    """Create non-physical colored spheres for the two Guide target points."""
-    markers = []
-    colors = (Gf.Vec3f(1.0, 0.1, 0.1), Gf.Vec3f(0.1, 0.3, 1.0))
-    for env_id in range(env.num_envs):
-        env_markers = []
-        for arm_id, color in enumerate(colors, start=1):
-            path = f"/Visuals/JSRLGuideTargets/env_{env_id}/arm_{arm_id}"
-            sphere = UsdGeom.Sphere.Define(env.scene.stage, path)
-            sphere.CreateRadiusAttr(0.018)
-            sphere.CreateDisplayColorPrimvar(UsdGeom.Tokens.constant).Set([color])
-            translate = UsdGeom.Xformable(sphere.GetPrim()).AddTranslateOp()
-            env_markers.append(translate)
-        markers.append(env_markers)
-    print("[JSRL_GUIDE] Visualizing precontact targets: arm_1=red, arm_2=blue.")
-    return markers
-
-
-def _update_jsrl_target_markers(env, markers, output):
-    """Update target spheres from environment-local Guide targets."""
-    targets = torch.stack((output.target_1, output.target_2), dim=1).detach().cpu()
-    origins = env.scene.env_origins.detach().cpu()
-    for env_id in range(env.num_envs):
-        for arm_id in range(2):
-            point = targets[env_id, arm_id] + origins[env_id]
-            markers[env_id][arm_id].Set(Gf.Vec3d(float(point[0]), float(point[1]), float(point[2])))
 
 
 def _cuda_memory_string(device: torch.device) -> str:
@@ -156,66 +112,6 @@ def _bimanual_contact_string(env) -> str:
         f"single={env.single_contact.float().mean().item():.2f} "
         f"object_reward=({env.object_reward_raw.mean().item():.4f},"
         f"{env.object_reward_gated.mean().item():.4f})"
-    )
-
-
-def _jsrl_guide_string(output) -> str:
-    if output is None:
-        return ""
-    phase_names = ("approach", "contact", "hold")
-    phase_1 = int(output.phase_1[0].item())
-    phase_2 = int(output.phase_2[0].item())
-    # Keep the first environment details for debugging, but report rates over
-    # the complete batch.  Previously every field below used index 0, which
-    # made a 128-environment pressure test look like a single-environment run.
-    num_envs = output.arrived.numel()
-    arrived_mask = output.arrived.bool()
-    arrival_steps = output.arrival_steps.to(dtype=torch.float32)
-    valid_arrival_steps = arrival_steps[arrival_steps >= 0]
-    if valid_arrival_steps.numel() > 0:
-        arrival_p50 = torch.quantile(valid_arrival_steps, 0.50).item()
-        arrival_p90 = torch.quantile(valid_arrival_steps, 0.90).item()
-        arrival_summary = (
-            f"arrival_step_p50={arrival_p50:.1f} "
-            f"arrival_step_p90={arrival_p90:.1f} "
-            f"arrival_samples={valid_arrival_steps.numel()}"
-        )
-    else:
-        arrival_summary = "arrival_step_p50=NA arrival_step_p90=NA arrival_samples=0"
-    safe_stop = output.safe_stop_1.bool() | output.safe_stop_2.bool()
-    aggregate = (
-        f"batch={num_envs} arrived_rate={arrived_mask.float().mean().item():.3f} "
-        f"precontact_rate=({output.precontact_1.float().mean().item():.3f},"
-        f"{output.precontact_2.float().mean().item():.3f}) "
-        f"failed_rate={output.guide_failed.float().mean().item():.3f} "
-        f"safe_stop_rate={safe_stop.float().mean().item():.3f} "
-        f"target_invalid_rate=({(~output.target_valid_1).float().mean().item():.3f},"
-        f"{(~output.target_valid_2).float().mean().item():.3f}) "
-        f"invalid_action_rate=({output.invalid_action_1.float().mean().item():.3f},"
-        f"{output.invalid_action_2.float().mean().item():.3f}) "
-        f"{arrival_summary}"
-    )
-    return (
-        "jsrl_guide="
-        f"{aggregate}; "
-        f"phase=({phase_names[phase_1]},{phase_names[phase_2]}) "
-        f"target_d=({output.distance_1[0].item():.4f},{output.distance_2[0].item():.4f}) "
-        f"contact=({int(output.contact_1[0].item())},{int(output.contact_2[0].item())}) "
-        f"precontact=({int(output.precontact_1[0].item())},{int(output.precontact_2[0].item())}) "
-        f"precontact_count={int(output.precontact_count[0].item())} "
-        f"arrived={int(output.arrived[0].item())} "
-        f"arrival_step={int(output.arrival_steps[0].item())} "
-        f"failed={int(output.guide_failed[0].item())} "
-        f"action_norm=({output.action[0, :6].norm().item():.3f},"
-        f"{output.action[0, 6:].norm().item():.3f}) "
-        f"safe_stop=({int(output.safe_stop_1[0].item())},{int(output.safe_stop_2[0].item())}) "
-        f"target_valid=({int(output.target_valid_1[0].item())},{int(output.target_valid_2[0].item())}) "
-        f"invalid_action=({int(output.invalid_action_1[0].item())},{int(output.invalid_action_2[0].item())}) "
-        f"target_1=({output.target_1[0, 0].item():.4f},{output.target_1[0, 1].item():.4f},{output.target_1[0, 2].item():.4f}) "
-        f"target_2=({output.target_2[0, 0].item():.4f},{output.target_2[0, 1].item():.4f},{output.target_2[0, 2].item():.4f}) "
-        f"ee_1=({output.ee_1[0, 0].item():.4f},{output.ee_1[0, 1].item():.4f},{output.ee_1[0, 2].item():.4f}) "
-        f"ee_2=({output.ee_2[0, 0].item():.4f},{output.ee_2[0, 1].item():.4f},{output.ee_2[0, 2].item():.4f}) "
-        f"object_motion_max={output.object_displacement[0].item():.4f}m"
     )
 
 
@@ -297,39 +193,6 @@ def main() -> None:
         observations, _ = env.reset(seed=args_cli.seed)
         action_shape = env.action_space.shape
         actions = torch.zeros(action_shape, dtype=torch.float32, device=device)
-        guide = None
-        guide_output = None
-        jsrl_target_markers = None
-        if args_cli.action_mode == "jsrl_guide":
-            guide_cfg = BimanualJSRLGuideCfg(
-                approach_offset=float(os.environ.get("GOMP_JSRL_APPROACH_OFFSET", "0.050")),
-                contact_offset=float(os.environ.get("GOMP_JSRL_CONTACT_OFFSET", "0.035")),
-                surface_band=float(os.environ.get("GOMP_JSRL_SURFACE_BAND", "0.006")),
-                approach_max_step=float(os.environ.get("GOMP_JSRL_APPROACH_MAX_STEP", "0.010")),
-                contact_max_step=float(os.environ.get("GOMP_JSRL_CONTACT_MAX_STEP", "0.0025")),
-                approach_switch_distance=float(
-                    os.environ.get("GOMP_JSRL_APPROACH_SWITCH_DISTANCE", "0.080")
-                ),
-                contact_exit_distance=float(os.environ.get("GOMP_JSRL_CONTACT_EXIT_DISTANCE", "0.100")),
-                precontact_distance=float(os.environ.get("GOMP_JSRL_PRECONTACT_DISTANCE", "0.020")),
-                precontact_confirm_steps=int(os.environ.get("GOMP_JSRL_PRECONTACT_CONFIRM_STEPS", "3")),
-                object_motion_limit=float(os.environ.get("GOMP_JSRL_OBJECT_MOTION_LIMIT", "0.015")),
-                contact_enter_threshold=float(os.environ.get("GOMP_CONTACT_ENTER_THRESHOLD", "0.018")),
-                target_quat_1_wxyz=_optional_quaternion("GOMP_JSRL_TARGET_QUAT_1_WXYZ"),
-                target_quat_2_wxyz=_optional_quaternion("GOMP_JSRL_TARGET_QUAT_2_WXYZ"),
-            )
-            guide = BimanualJSRLGuide(env.unwrapped, guide_cfg)
-            if os.environ.get("GOMP_VISUALIZE_JSRL_TARGETS", "0") == "1":
-                jsrl_target_markers = _create_jsrl_target_markers(env.unwrapped)
-            ee_quat_1 = env.unwrapped.scene["ee_frame"].data.target_quat_w[0, 0].tolist()
-            ee_quat_2 = env.unwrapped.scene["ee_frame_2"].data.target_quat_w[0, 0].tolist()
-            print(f"[JSRL_GUIDE] Config: {guide_cfg}")
-            print(
-                "[JSRL_GUIDE] No target quaternion configured; zero orientation increments hold the current "
-                f"GUI-calibration poses. initial_ee_quat_wxyz=({ee_quat_1}, {ee_quat_2})"
-                if guide_cfg.target_quat_1_wxyz is None and guide_cfg.target_quat_2_wxyz is None
-                else "[JSRL_GUIDE] Configured fixed target quaternions are active."
-            )
         articulation_names = tuple(env.unwrapped.scene.articulations.keys())
         sensor_names = tuple(env.unwrapped.scene.sensors.keys())
         initial_arm_joint_pos = {
@@ -349,16 +212,7 @@ def main() -> None:
             with torch.inference_mode():
                 if args_cli.action_mode == "random":
                     actions.uniform_(-1.0, 1.0)
-                elif guide is not None:
-                    guide_output = guide.compute()
-                    actions.copy_(guide_output.action)
-                    if jsrl_target_markers is not None:
-                        _update_jsrl_target_markers(env.unwrapped, jsrl_target_markers, guide_output)
                 observations, _, terminated, truncated, _ = env.step(actions)
-
-                if guide is not None:
-                    reset_ids = (terminated | truncated).nonzero(as_tuple=False).flatten()
-                    guide.reset(reset_ids)
 
             step += 1
             if step % args_cli.print_interval == 0:
@@ -382,7 +236,6 @@ def main() -> None:
                     f"transitions/s={transitions_per_second:.0f}; {' '.join(joint_delta)}; "
                     f"{observation_status[-1]}; "
                     f"{_bimanual_contact_string(env.unwrapped)}; "
-                    f"{_jsrl_guide_string(guide_output)}; "
                     f"{_cuda_memory_string(device)}"
                 )
                 interval_start = now
