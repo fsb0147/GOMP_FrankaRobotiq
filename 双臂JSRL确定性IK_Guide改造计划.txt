@@ -1,0 +1,424 @@
+双臂 JSRL 确定性 IK / 状态反馈 Guide 改造计划
+==================================================
+
+一、目标与范围
+--------------
+
+在现有集中式双臂 PPO（12 维动作）训练流程中加入 JSRL（Jump-Start
+Reinforcement Learning）式的前缀引导：每回合开始后由一个确定性的双臂 IK /
+状态反馈 guide 执行，直到双臂到达预接触状态或达到最多 h 个控制步；随后由正在
+训练的 PPO Actor 接管。
+随着 PPO 的能力提高，逐阶段减小 h，最终 h=0，得到不依赖 guide 的双臂策略。
+
+本改造的直接目标是让两条机械臂在 PPO 接管时都已从物体两侧到达安全、低速的
+点云预接触状态，降低双臂同时接近和对齐的探索难度，同时把最终接触、夹持和物体
+操作保留给 PPO 学习。
+
+本计划不改变：
+
+1. 当前集中式 Actor / Critic 和 12 维动作布局。
+2. 两个 Robotiq 夹爪固定闭合的设定。
+3. 当前物体目标任务、reset 范围和 V2 奖励作为第一版基线。
+4. 最终策略完全自主（h=0）的验收要求。
+
+本计划不把 guide 当作专家示范，也不要求它完成推物或成功终止任务。
+guide 只负责安全靠近并建立可学习的双臂预接触几何，不负责产生物理接触；到达
+预接触状态后不得继续沿操作方向推动物体。
+
+
+二、设计原则
+------------
+
+1. Guide 必须一次输出完整 12 维动作：
+
+       action[:, 0:6]  -> robot
+       action[:, 6:12] -> robot_2
+
+   不能只控制第一臂；否则会固化当前单臂主导的问题。
+
+2. Guide 为确定性的、无网络推理的状态反馈控制器。给定相同观测，其输出必须相同。
+
+3. Guide 前缀动作不是 PPO 当前策略采样的 on-policy 动作，不能进入 PPO
+   actor loss、critic loss、entropy、KL 或 advantage 归一化统计。
+
+4. PPO 接管时应读取环境真实 last_action；该动作可能来自 guide，不能伪造为零。
+
+5. 课程仅改变 guide 的执行时长 h，不改变任务 reset 分布。最终 h=0 时必须在
+   原始 reset 分布上评估。
+
+6. Guide 失效时应安全地输出零动作或裁剪后的保守动作，并记录原因；绝不能产生
+   NaN、越界动作或穿过工作台的目标。
+
+
+三、Guide 行为定义
+------------------
+
+3.1 Box/OBB 目标与分阶段靠近
+
+不能仅根据物体中心使用固定的 d_y=0.10 m。每个环境、每个控制步应根据当前物体
+在环境局部坐标系中的 Box/OBB 生成两侧预接触目标。先将物体局部包围盒的全部
+角点通过物体位姿变换到环境局部坐标系，然后计算环境坐标轴对齐的边界：
+
+    x ∈ [x_min, x_max], y ∈ [y_min, y_max], z ∈ [z_min, z_max]
+
+其中上述最小值和最大值均指变换后角点在环境坐标中的范围。使用环境 X/Z 中心和
+环境 Y 两侧位置：
+
+    x_center = (x_min + x_max) / 2
+    z_center = (z_min + z_max) / 2
+    p_goal_1 = (x_center, y_min - surface_offset, z_center)
+    p_goal_2 = (x_center, y_max + surface_offset, z_center)
+
+Box 必须先通过物体位姿完整变换到环境局部坐标系，再取环境 Y 的最小/最大侧。
+这样物体随机 yaw 时，两个目标仍固定分布在环境 -Y/+Y 两侧，与 robot/robot_2 的
+实际布置一致，不跟随物体局部 Y 轴转成前后方向。Box 负责生成预接触目标，点云
+不再参与 Guide 的成功判定或实际接触判定。若目标无效、超出工作空间或物体包围盒
+无效，才触发保守停止。
+
+点云仍可作为可选的离线校验和可视化工具，但不作为 Guide 的必要输入。
+
+旧版点云表面目标定义如下，仅作为历史方案保留，不再作为第一版实现：
+
+    y_surface_1 = min(object_point_cloud[:, 1])
+    y_surface_2 = max(object_point_cloud[:, 1])
+    p_goal_1.y = y_surface_1 - surface_offset
+    p_goal_2.y = y_surface_2 + surface_offset
+
+其中 robot 位于低 Y 侧，robot_2 位于高 Y 侧；目标 x、z 由物体当前点云中心、
+可接触区域和 TCP offset 共同确定。这样才能覆盖不同尺寸、形状和 yaw 的物体。
+
+Guide 分为两个确定性速度阶段：
+
+1. 安全靠近阶段：使用较大的 approach_offset，使两臂快速到达物体两侧但不碰撞。
+2. 低速预接触阶段：任一机械臂进入 0.080 m 后独立降低动作幅度，直到两臂均满足：
+
+       ee_target_distance_1 <= precontact_distance=0.020 m
+       ee_target_distance_2 <= precontact_distance=0.020 m
+
+   并连续稳定 precontact_confirm_steps=3 个控制步。低速阶段采用迟滞：进入距离为
+   0.080 m，未实际接触且距离重新大于 0.100 m 时恢复安全靠近速度。
+
+Guide 不检测实际点云接触，也不使用 contact_enter_threshold、contact_exit_threshold
+或 contact_confirm_steps 作为控制条件。任一机械臂是否已经物理接触不影响 Guide
+的预接触完成判断；Guide 仅根据末端到 Box/OBB 预接触目标的距离进行速度切换和到位
+确认。若后续需要接触信息，可作为独立诊断模块接入，但不得阻塞 Guide。
+
+采用 approach_offset=0.050 m、contact_offset=0.035 m，均沿环境 -Y/+Y 方向向外
+偏移，保证预接触目标位于物体两侧。Guide 在两臂进入 0.020 m 目标容差后完成，
+不继续向物体运动。低速阶段必须设置单步最大平移量、工作空间和物体位移保护，
+避免冲击物体。
+
+两个目标姿态应采用“从两侧朝向物体”的固定、镜像 TCP 姿态。姿态不能直接由
+物体 yaw 完全驱动，除非已验证末端 yaw 的连续性和 IK 稳定性。第一版优先使用
+固定 roll / pitch，只在必要时跟随物体 yaw。
+
+3.2 状态反馈动作
+
+guide 读取 ee_frame、ee_frame_2 和物体状态，计算每臂局部位姿误差：
+
+    e_pos_i = p_goal_i - p_ee_i
+    e_rot_i = orientation_error(q_goal_i, q_ee_i)
+
+并输出与现有 Differential IK action 一致的 6 维归一化增量：
+
+    a_i[:3] = clip(K_pos * e_pos_i / action_scale_pos, -1, 1)
+    a_i[3:] = clip(K_rot * e_rot_i / action_scale_rot, -1, 1)
+
+最终动作：
+
+    guide_action = concat(a_1, a_2)
+
+必须复用当前 arm_action 和 arm_action_2 的位置 / 姿态 action_scale、action_clip
+和环境局部坐标系约定，不能另建一套物理单位或坐标变换。
+
+3.3 Guide 完成、保持与保守行为
+
+当两臂同时满足下列条件时，guide 视为完成：
+
+    ee_target_distance_1 <= precontact_distance=0.020 m
+    ee_target_distance_2 <= precontact_distance=0.020 m
+    上述双臂预接触状态连续成立 precontact_confirm_steps=3 步
+    object_displacement <= object_motion_limit=0.015 m
+    两臂目标均有限且位于标定工作空间内
+
+GUI 环境验证中，完成后输出零增量动作（hold），便于观察预接触位置。正式 JSRL
+训练中，每个环境一旦完成预接触，立即结束该环境的 Guide 前缀并由 PPO 接管；h
+只作为 Guide 最大允许步数，不要求已经到位的环境继续等待到 h。handoff 日志必须
+记录接管瞬间的两臂预接触状态、实际接触状态和物体位移。
+
+以下任一情形触发该臂的保守零动作，并计入诊断计数：
+
+1. 目标、末端状态或动作出现 NaN / Inf。
+2. 目标位于经标定的工作空间外。
+3. 末端距工作台或另一条机械臂的安全距离低于阈值。
+4. IK / action 裁剪后仍无法获得有限动作。
+5. 双臂预接触完成前，物体相对 reset 位置移动超过 object_motion_limit=0.015 m；
+   此时两臂均输出零动作，并记录 guide_failed，禁止继续追赶被推动的物体。
+
+初版不将“单臂已到位”作为另一臂停止的理由；未到位的一臂继续朝其目标靠近。
+
+
+四、课程定义
+------------
+
+当前环境约为 300 个控制步 / episode（30 秒，dt=1/80，decimation=8）。初始 Guide
+步数不得预先固定为 120，也不得等于完整 episode 长度。必须先完成阶段 A、B，统计
+从 reset 到“双臂稳定预接触”的到达步数分布，然后确定：
+
+    H1 = p90(guide_precontact_arrival_steps) + 5 至 10 步超时缓冲
+
+H1 必须小于 episode_length，并为 PPO 留出足够操作时间。课程表按 H1 动态生成，
+后期减小步幅，示例而非固定值：
+
+    h = [H1, ..., 60, 40, 30, 20, 10, 5, 0]
+
+若实测 H1 小于示例中的某些阶段，删除所有大于 H1 的阶段。每阶段至少保留 30 个
+PPO 控制步；任何课程表都必须保存实际数值到运行配置和 checkpoint。
+
+阶段推进评估：冻结当前 PPO，使用确定性 PPO 输出和当前 h，在不少于 50 个 episode
+上评估成功率；再使用下一阶段 h_next 评估。连续三次评估满足：
+
+    success(h_next) >= success(h) - 0.05
+    success(h_next) >= success_floor
+
+则进入 h_next。success_floor 不固定为 0.50，应根据第一阶段的实测联合成功率设定；
+初期优先使用相对性能不下降条件，避免因任意的高门槛使课程永远不能推进。同时要求：
+
+    guide_precontact_arrived_rate >= 0.90
+    handoff_bimanual_precontact_rate >= 0.90
+
+任一阶段在预设训练预算内长期无法达到 success_floor，保持当前 h，不自动继续减小，
+并导出失败环境的 guide / PPO 诊断数据。
+
+
+五、代码改造点
+--------------
+
+5.1 环境侧确定性 guide 模块
+
+新增一个无可训练参数的模块，建议位置：
+
+    GOMP/lib/tasks/mdp/bimanual_jsrl_guide.py
+
+建议接口：
+
+    compute_bimanual_guide_action(env) -> Tensor[num_envs, 12]
+
+该模块负责：
+
+1. 从当前环境读取物体、两臂末端状态和环境原点。
+2. 统一使用环境局部坐标，生成 p_goal_1 / p_goal_2。
+3. 计算位置与姿态误差，输出归一化的完整 12 维动作。
+4. 施加有限性、工作空间和动作幅度检查。
+5. 产出 guide 到位、保守停止和两臂误差等诊断张量。
+
+不应将这部分逻辑写入 Actor 网络；guide 是环境状态反馈，而非待优化策略。
+
+5.2 Runner 侧 JSRL 动作仲裁
+
+Guide 依赖环境中的末端位姿、物体点云和接触状态，不能放入只接收 obs 的
+GeneralManipPPO.act()。动作仲裁必须放在持有 env 的自定义 runner 中。涉及文件：
+
+    GOMP/scripts/on_policy_runner.py
+    GOMP/lib/learn/general_manip_ppo.py（仅增加 transition / storage 接口）
+
+runner 保存每环境 episode_step、当前 guide_steps=h 和冻结课程状态。每一步执行：
+
+    learner_action = algorithm.act(obs)
+    guide_action = compute_bimanual_guide_action(env)
+    is_guide = episode_step < guide_steps
+    executed_action = where(is_guide[:, None], guide_action, learner_action)
+    obs, reward, done, extras = env.step(executed_action)
+
+runner 必须把实际 executed_action 传给环境，使 observation 中的 last_action 与真实动作
+一致；同时将 train_mask=(~is_guide) 和动作来源传给 algorithm transition。不能先让
+GeneralManipPPO.act() 记录 learner_action，随后静默替换为 guide_action 而不修正 transition。
+
+runner 根据 dones 重置对应环境的 episode_step，并使未结束环境计数加一。课程状态由
+rank 0 决定并广播到其他 GPU，必须随 checkpoint 保存和恢复。JSRL 模式下应关闭
+init_at_random_ep_len，避免首次 reset 的 guide 前缀与随机 episode_length 不一致。
+
+当前 num_steps_per_env 约为 10，而 H1 可能远大于 10。若一个 rollout 的
+sum(train_mask)==0，必须跳过该次 PPO optimizer、KL 和学习率更新；第一版应跨 rollout
+累计足够 learner 样本后再更新，或在 Guide 阶段不写入 rollout、接管后才开始收集完整
+PPO rollout。禁止使用全 Guide batch 执行一次形式上的零损失更新。
+
+5.3 PPO rollout 与 loss 掩码
+
+在 GeneralManipRolloutStorage 中新增形状为 (num_steps, num_envs, 1) 的 train_mask。
+mini_batch_generator 必须与 observations、actions 同样打散并返回该 mask。
+
+在 GeneralManipPPO.update() 中，将每项样本损失改为带 mask 的归一化均值：
+
+    loss = sum(train_mask * per_sample_loss) / max(sum(train_mask), 1)
+
+必须掩码：
+
+1. PPO surrogate / actor loss。
+2. value loss。
+3. entropy loss（若启用）。
+4. KL 的训练统计及自适应学习率依据。
+
+还必须修改以下隐含统计，不能只在最终 loss 上乘 mask：
+
+1. advantage 的均值和方差只由 train_mask=true 的样本计算。
+2. reward normalizer 第一版只由 learner 阶段奖励更新，避免 Guide 前缀主导回报尺度。
+3. 多 GPU 下 masked loss、KL、advantage 统计和有效样本数使用跨 rank 的 sum / count；
+   不能先在每张 GPU 上独立求平均再等权聚合。
+4. 若全局有效样本数为零，跳过更新且不修改 optimizer、学习率和 normalizer。
+
+guide 前缀的状态可以参与 observation normalizer 更新；但其 action、log probability、
+return 和 advantage 不得用于 PPO 参数更新。第一版 critic 也仅使用 learner 样本；
+第一个 learner 状态及其后的 GAE / return 正常参与训练。
+
+5.4 配置与命令行
+
+在 PPO 配置中新增 JSRL 配置块，默认关闭，建议字段：
+
+    enabled: false
+    guide_steps: null                 # 阶段 A/B 实测 H1 后填写
+    curriculum_steps: []              # 根据 H1 生成，末项必须为 0
+    approach_offset: 0.05
+    contact_offset: 0.035
+    pos_offset_z: 0.02
+    approach_max_translation_step: 0.010
+    slow_phase_max_translation_step: 0.0025
+    slow_phase_enter_distance: 0.080
+    slow_phase_exit_distance: 0.100
+    precontact_distance: 0.020
+    precontact_confirm_steps: 3
+    object_motion_limit: 0.015
+    use_pointcloud_contact_diagnostic: false
+    contact_enter_threshold: 0.018    # 仅在可选诊断开启时使用
+    orientation_tolerance_deg: 10.0
+    eval_episodes: 50
+    success_drop_tolerance: 0.05
+    success_floor: null               # 根据第一阶段联合成功率标定
+
+建议将配置加入：
+
+    GOMP/lib/tasks/franka/agents/rsl_rl_ppo_cfg_gomp.py
+
+第一版通过明确的环境变量或 CLI 覆盖开启，不改变现有非 JSRL 训练的默认行为。
+
+
+六、实施顺序与验收
+------------------
+
+阶段 A（已完成）：仅验证环境 Y 两侧 Box guide（1 环境、GUI、无 PPO）
+
+1. 暂时固定若干物体初始位置、尺寸和 yaw，确认 Box/OBB 数据与物体实际外形一致。
+2. 输出 guide 动作并观察两臂分别到达物体 Box 的环境低 Y / 高 Y 侧预接触位置。
+3. 确认动作形状为 (1, 12)，每臂 6 维均有响应。
+4. 确认两臂不穿过物体、桌面或彼此。
+5. 确认两臂到 Box 预接触目标的距离均 <= 0.020 m，并稳定 3 步后只 hold；
+   不要求产生实际点云接触，到位后 precontact_count 保持为 3。
+6. 确认 Box/OBB 目标无效、越界或到位前物体移动超过 0.015 m 时 guide_failed=1，
+   两臂立即安全停止。
+
+验收：两臂目标误差有限；Box/OBB 目标和动作无 NaN；双臂稳定预接触可达；成功
+样本的物体位移不超过 0.015 m；记录到达步数分布，不在本阶段预设 h。
+
+阶段 B（当前阶段）：多环境环境-Y Box guide 压力测试（128 环境、无 PPO）
+
+1. 覆盖当前物体尺寸、Box/OBB yaw、X/Y 位置和目标采样区域。
+2. 统计 guide 稳定预接触到达率、到达步数 p50 / p90、物体提前移动失败率、保守
+   停止率和碰撞 / reset 率；实际点云接触诊断关闭时，不统计接触率作为验收条件。
+3. 分别统计第一臂、第二臂、低 Y、高 Y 和工作区交界区域。
+
+验收：guide 稳定预接触到达率不低于 90%，失败不导致数值或物理不稳定；据实测 p90
+计算 H1，并生成包含细粒度后期阶段且最终为 0 的实际课程表。
+
+阶段 C：JSRL rollout 链路（8 环境、100--500 iteration）
+
+1. 验证每环境 guide 前缀不超过 h，并在预接触到达时立即结束；记录实际前缀比例。
+2. 验证 PPO storage 的 train_mask 与实际 executed_action 来源一致。
+3. 验证 actor / critic loss 中只包含 PPO 接管样本。
+4. 验证 advantage / reward normalization、entropy 和 KL 均只使用有效 learner 样本。
+5. 验证全 Guide rollout 会跳过更新，且不会改变学习率或 normalizer。
+6. 验证接管后的两臂动作均有非零变化和梯度。
+7. 验证保存、恢复后课程阶段和每环境计数正确。
+
+验收：所有 loss、KL、优势和价值有限；不存在将 guide action 作为 PPO on-policy action 更新的样本。
+
+阶段 D：课程有效性对照（单卡）
+
+固定随机种子，对比：
+
+1. 当前 V2 PPO 基线（h=0）。
+2. 固定 h=H1 的 guide + PPO。
+3. 使用阶段 B 实测生成的 JSRL 课程。
+
+至少记录成功率、样本效率、两臂动作使用率、两臂到物体距离、碰撞率、超时率以及
+handoff 后成功率。不得只比较最终成功率。
+
+验收：课程版在相同环境交互预算下改善早期成功率或两臂参与指标，并能在 h=0 阶段维持性能。
+
+阶段 E：双卡正式训练与推理评估
+
+1. 确认每张卡都有独立的 episode_step、mask 和诊断统计。
+2. 确认课程阶段由各 rank 同步决定，避免不同 GPU 使用不同 h。
+3. h=0 checkpoint 用 play_ppo.py 进行完整自主推理。
+
+验收：移除 guide 后，低 Y、高 Y 和交界区域均具有可接受成功率；两臂实际参与而非单臂投机。
+
+
+七、日志与诊断指标
+------------------
+
+每个训练 iteration 或固定间隔记录：
+
+1. jsrl_guide_steps（当前 h）。
+2. jsrl_guide_fraction（guide 执行动作占比）。
+3. jsrl_handoff_success（从 PPO 接管时刻至终局的成功率）。
+4. arm1 / arm2 点云距离、预接触状态和实际接触状态。
+5. guide precontact-arrived rate、arrival_steps p50 / p90、handoff 双臂预接触率、
+   object-motion-failed rate 与 safety-stop rate。
+6. arm1 / arm2 post-handoff action mean、std、范数和 actor 输出层梯度范数。
+7. 两臂碰撞次数、物体掉落率、超时率。
+8. 按物体初始 Y 与目标 Y 分桶的成功率。
+9. PPO 本地 / 全局有效样本数，即 train_mask 的和；为零时记录 skipped_update。
+
+
+八、风险、回退与后续方向
+------------------------
+
+1. 若固定双侧姿态在随机物体 yaw 下无法可靠到位，先固定物体 yaw 验证 guide，再逐步
+   引入 yaw 对齐；不要同时调 IK、奖励和随机化。
+
+2. 若 guide 到位但 PPO 接管后两臂仍不协作，优先检查 handoff 后动作使用率和接触状态。
+   JSRL 只提供可学习起点，不能替代双接触、相对位姿或必须双臂操作的任务约束。
+
+3. 若 V2 奖励仍允许单臂成功，可在 JSRL 稳定后单独实验“独立接近势函数 + 软最小联合项”
+   的混合奖励；不要与 guide 首次接入同时修改。
+
+4. 若 guide 不安全或到位率低，应以 enabled=false 回退到现有 PPO 基线；不得用有问题的
+   guide 继续正式长训。
+
+5. h=0 是最终验收阶段。任何只在 h>0 时有效的模型均不能视为完成双臂 PPO 训练。
+
+
+九、当前实现状态（2026-08-27）
+----------------------------
+
+1. 环境独立的确定性双臂 Guide 已实现，支持逐臂速度阶段、episode 复位和迟滞退出。
+2. Guide 目标生成已切换为：先将物体局部 Box 角点变换到环境坐标，再取环境 Y
+   最小/最大侧中心；点云实际接触不再参与 Guide 控制或成功条件。Guide 完成条件为
+   两臂到 Box 预接触目标距离 <= 0.020 m 并连续 3 步。
+3. 双臂到位前物体移动超过 0.015 m、目标无效或动作无效时，guide_failed / safe_stop
+   置位并安全输出零动作。
+4. 原点云目标版本的阶段 A/B 结果不再作为新版本验收依据；必须使用 Box/OBB 目标
+   重新完成阶段 A 和阶段 B，并记录新的到达步数分布。
+5. 正式 PPO rollout 的逐环境立即 handoff、train_mask 和课程调度尚未接入；必须在
+   Box/OBB Guide 的预接触到达率与安全性通过新阶段 A/B 后再实施。
+6. 两条机械臂现均使用独立的随机初始关节 reset；根部位置仍分别保持各自配置。
+
+十、Box/OBB 版本重新验证顺序
+-----------------------------
+
+1. 先修改 Guide 目标生成和日志字段，确认每个环境都能读取有效 Box/OBB。
+2. 按阶段 A 重新运行 1 环境 GUI，检查两臂目标、预接触距离、hold 和安全停止。
+3. 阶段 A 达标后，按阶段 B 运行 128 环境无 PPO 压力测试，必须使用跨 episode 累计
+   统计，而不是只看某一时刻的瞬时 arrived_rate。
+4. 阶段 B 达到稳定预接触率 >= 90% 后，按新 p90 计算 H1；否则继续修正 Box/OBB
+   目标、偏移或工作空间，不进入 PPO/JSRL 正式训练。

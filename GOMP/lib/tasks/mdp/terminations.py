@@ -34,6 +34,7 @@ def object_manip_success_auto(
     stable_velocity: bool = False,
     success_steps: int = 15,
     dense_success_bonus: bool = False,
+    require_bimanual_contact: bool = False,
 ) -> torch.Tensor:
     object: RigidObject = env.scene[object_cfg.name]
     object_pos = object.data.root_pos_w - env.scene.env_origins  # (num_envs, 3)
@@ -70,6 +71,15 @@ def object_manip_success_auto(
             object_ang_vel < ang_vel_threshold,
         )
         is_success = torch.logical_and(is_success, is_stable)
+
+    if require_bimanual_contact:
+        if not hasattr(env, "both_contact"):
+            raise AttributeError(
+                "require_bimanual_contact=True requires env.both_contact to be initialized"
+            )
+        # The reward term updates this temporally filtered state once per
+        # control step. Termination therefore consumes the latest stable state.
+        is_success = torch.logical_and(is_success, env.both_contact)
 
     if dense_success_bonus:
         env.success_env = is_success

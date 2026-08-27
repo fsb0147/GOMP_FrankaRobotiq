@@ -304,6 +304,7 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
 
     timestep = 0
     debug_actions = os.environ.get("GOMP_DEBUG_ACTIONS", "0") == "1"
+    debug_contacts = os.environ.get("GOMP_DEBUG_CONTACTS", "0") == "1"
     debug_every = max(1, int(os.environ.get("GOMP_DEBUG_EVERY", "100")))
     max_play_steps = max(0, int(os.environ.get("GOMP_PLAY_MAX_STEPS", "0")))
     print_episode_results = os.environ.get("GOMP_PRINT_EPISODE_RESULTS", "1") == "1"
@@ -358,6 +359,25 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
                 if torch.any(start_mask):
                     episode_start_d_buffer[start_mask] = d_pre_step[start_mask]
                 obs, _, dones, extras = env.step(actions)
+                if debug_contacts and debug_step % debug_every == 0:
+                    base_env = env.unwrapped
+                    print(
+                        "[DEBUG_CONTACTS] "
+                        f"step={debug_step} env=0 "
+                        f"d=({base_env.ee_object_pcd_distance_1[0].item():.4f},"
+                        f"{base_env.ee_object_pcd_distance_2[0].item():.4f}) "
+                        f"candidate=({int(base_env.contact_candidate_1[0].item())},"
+                        f"{int(base_env.contact_candidate_2[0].item())}) "
+                        f"stable=({int(base_env.contact_1[0].item())},"
+                        f"{int(base_env.contact_2[0].item())}) "
+                        f"count=({base_env.contact_transition_count_1[0].item()},"
+                        f"{base_env.contact_transition_count_2[0].item()}) "
+                        f"both={int(base_env.both_contact[0].item())} "
+                        f"single={int(base_env.single_contact[0].item())} "
+                        f"object_reward=({base_env.object_reward_raw[0].item():.4f},"
+                        f"{base_env.object_reward_gated[0].item():.4f})",
+                        flush=True,
+                    )
                 if should_reset_hidden_state:
                     policy_nn.reset(dones.bool().view(-1))
                 # print(extras["log"]["Episode_Termination/object_manip_success"])

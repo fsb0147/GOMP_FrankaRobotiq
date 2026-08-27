@@ -1,0 +1,319 @@
+双臂点云接触奖励改造计划
+==========================
+
+实施状态：代码已完成（2026-08-26）。GUI 调试后已将接触参数固定为 0.018/0.023 m，连续 2 个控制步确认。根据训练中出现的无接触/腕部推动绕过问题，最终方案改为：无接触正 raw 清零，成功终止必须满足双臂稳定接触。
+
+一、改造目标
+------------
+
+当前 manip_object 奖励只根据物体是否接近目标姿态计算，不能判断物体是被一条机械臂还是两条机械臂推动。因此策略可能只使用单臂完成任务。
+
+本次改造要求：
+
+1. 双臂接触时保留原始物体操作奖励。
+2. 只有一条机械臂末端接触且原始操作奖励为正时，将该正进度转为单臂惩罚。
+3. 两臂均未接触时，负 raw 保留，正 raw 清零。
+4. reaching_object 奖励完全保持当前实现、参数和权重不变，只改造物体操作奖励 R_object。
+5. 成功奖励同样必须经过双接触门控，避免物体依靠惯性进入目标后获得成功奖励。
+
+
+二、接触定义
+------------
+
+第一版使用物体表面点云与两个末端 TCP 的最近距离作为接触代理，不新增 PhysX ContactSensor。
+
+对每个环境计算：
+
+    d1 = min(||object_pcd[j] - ee_pos_1||)
+    d2 = min(||object_pcd[j] - ee_pos_2||)
+
+第一版不直接用单帧距离生成奖励门控，而是先对每条臂独立进行迟滞和连续步确认。设 stable_contact_i 为上一控制步的滤波状态：
+
+    当 stable_contact_i = False：
+        candidate_contact_i = (di <= contact_enter_threshold)
+
+    当 stable_contact_i = True：
+        candidate_contact_i = (di < contact_exit_threshold)
+
+candidate_contact_i 与 stable_contact_i 不同时开始累计 transition_count_i；连续 contact_confirm_steps 个控制步保持候选状态后，才更新 stable_contact_i。候选状态重新与稳定状态一致时，计数器归零。
+
+最终供奖励使用的接触状态定义为：
+
+    contact_1 = stable_contact_1
+    contact_2 = stable_contact_2
+    both_contact = contact_1 AND contact_2
+    single_contact = contact_1 XOR contact_2
+
+坐标要求：
+
+1. obj_pcd_from_mesh 先根据物体当前 quaternion 和 position 变换到环境局部坐标系。
+2. ee_frame 和 ee_frame_2 的位置也减去 env.scene.env_origins。
+3. 点云与末端必须处于同一坐标系后才能计算距离。
+
+最终采用参数：
+
+    contact_enter_threshold = 0.018 m
+    contact_exit_threshold = 0.023 m
+    contact_confirm_steps = 2
+
+不再把 0.06 m 作为推荐初值。当前 Robotiq 训练脚本已经将 ee_frame 从 panda_hand 沿局部 Z 轴偏移 0.14 m，TCP 基本位于夹爪前端区域；若再允许 TCP 距点云 0.06 m 就判定接触，很可能在肉眼可见的悬空状态下提前放行奖励。
+
+0.018 m 仍不是严格的物理碰撞距离，它主要覆盖以下误差：
+
+1. 512 点表面点云的采样间隔。
+2. TCP 坐标与 Robotiq 实际手指接触位置之间的偏移。
+3. 仿真步之间的接触抖动。
+
+GUI 调试中，第二臂距离降至约 0.0169 m 和 0.0167 m 后，候选接触连续两步成为稳定接触；距离超过 0.023 m 并连续两步后解除接触。因此固定为 0.018/0.023 m。如果后续更换 TCP 定义、夹爪模型或物体点云，需要重新标定。如果必须把进入阈值放宽到 0.03 m 以上才能与画面中的真实接触一致，说明单个 TCP 点不能代表夹爪接触位置，应改为左右指尖或指腹采样点。
+
+
+三、单臂状态的处罚含义
+----------------------
+
+新版不再额外判断物体是否发生位移或转动。只有当 contact_1 XOR contact_2 为真且原始 R_object 为正时，才进入单臂惩罚分支：
+
+1. 固定扣除 lambda_single，阻止策略长期维持“只有一只手搭在物体上”的状态。
+2. 若原始 R_object 为正，说明当前物体运动趋势本来能获得正进度，再扣除 lambda_progress * max(R_object, 0)。
+3. 若原始 R_object 小于或等于 0，则直接保留原始值，不额外叠加单臂惩罚。
+
+当 lambda_progress=1.0 时，单臂产生的每一份原始正进度都会变成等量负奖励，并额外叠加 lambda_single。
+
+
+四、奖励逻辑
+------------
+
+保留当前 manip_object_auto_softsticky 计算出的原始物体操作奖励：
+
+    R_object
+
+门控状态：
+
+    c_both = contact_1 AND contact_2
+    c_single = contact_1 XOR contact_2
+
+将原来的物体操作奖励改为：
+
+    R_object_new =
+        R_object,
+            if R_object <= 0
+
+        R_object,
+            if R_object > 0 AND c_both = 1
+
+        -lambda_single - lambda_progress * R_object,
+            if R_object > 0 AND c_single = 1
+
+        0,
+            if R_object > 0 AND contact_1 = 0 AND contact_2 = 0
+
+第一版推荐：
+
+    lambda_single = 0.01 ~ 0.03
+    lambda_progress = 1.0
+
+默认先取中间值：
+
+    lambda_single = 0.02
+
+该设计的状态结果如下：
+
+    两臂都接触：完整保留原始 R_object，包括正奖励和负奖励
+    只有一臂接触且 R_object > 0：得到 -lambda_single - lambda_progress * R_object
+    只有一臂接触且 R_object <= 0：保留原始 R_object
+    两臂都未接触且 R_object > 0：清零
+    两臂都未接触且 R_object <= 0：保留原始 R_object
+
+成功终止条件额外要求 c_both=1。只有物体位姿满足目标条件且双臂稳定接触时，success 才成立并保留 succ_coef；单臂或无接触时不得成功终止。
+
+
+五、reaching_object 保持不变
+---------------------------
+
+当前 reaching_object 继续使用现有双臂几何平均联合势函数：
+
+    Phi_joint = 2 * sqrt(Phi_1 * Phi_2 + epsilon)
+
+本次不修改 reaching_object 的函数、距离定义、参数或 0.2 权重。它仍负责向两臂提供靠近物体的稠密学习信号，因此在尚未形成双接触时仍可能产生正值。
+
+本计划的“双接触门控”只约束 R_object_new，不约束 reaching_object，也不保证 both_contact=False 时环境总奖励一定不为正。
+
+总奖励保持以下结构：
+
+    R = 0.2 * R_reaching_object_original
+      + R_object_new
+      - 1e-4 * energy_arm_1
+      - 1e-4 * energy_arm_2
+
+
+六、代码修改位置
+----------------
+
+1. GOMP/lib/tasks/mdp/rewards.py
+
+   新增点云距离计算和接触状态滤波辅助函数，输入 object、ee_frame、ee_frame_2、进入/退出阈值和连续确认步数，返回滤波后的 contact_1、contact_2、both_contact、single_contact 以及 d1、d2。
+
+   修改 manip_object_auto_softsticky：负 raw 保留；正 raw 在双接触时保留、单臂接触时转为惩罚、无接触时清零。
+
+   不修改 bimanual_reach_object_potential。
+
+2. GOMP/lib/tasks/gomp_env_cfg.py
+
+   在 RewardsAutoCfg.manip_object.params 中加入：
+
+       ee_frame_cfg
+       ee_frame_cfg_2
+       require_bimanual_contact
+       contact_enter_threshold
+       contact_exit_threshold
+       contact_confirm_steps
+       lambda_single
+       lambda_progress
+
+   将 require_bimanual_contact 固定为 True；RewardsAutoCfg.reaching_object 保持原样。
+
+3. GOMP/lib/tasks/gomp_rl_env.py
+
+   增加只用于统计和调试的 buffer：
+
+       contact_1
+       contact_2
+       contact_transition_count_1
+       contact_transition_count_2
+       both_contact
+       single_contact
+       ee_object_pcd_distance_1
+       ee_object_pcd_distance_2
+
+   每条臂独立更新稳定接触状态和转换计数器。环境 reset 时，将两个 stable_contact 置为 False，并将两个 transition_count 清零。
+
+4. 训练日志
+
+   将以下指标写入 TensorBoard：
+
+       Metrics/contact_arm_1_rate
+       Metrics/contact_arm_2_rate
+       Metrics/bimanual_contact_rate
+       Metrics/single_contact_rate
+       Metrics/ee_pcd_distance_1_mean
+       Metrics/ee_pcd_distance_2_mean
+       Episode/object_reward_raw
+       Episode/object_reward_gated
+
+
+七、防抖与误判
+--------------
+
+第一版确定使用“迟滞 + 连续 2 步确认”，不是可选调试项：
+
+    未接触 -> 接触：d <= 0.018 m，连续满足 2 步
+    接触 -> 未接触：d >= 0.023 m，连续满足 2 步
+
+时间滤波分别作用于 contact_1 和 contact_2，不直接对 both_contact 做联合滤波。然后只使用稳定状态计算：
+
+    c_both = filtered_contact_1 AND filtered_contact_2
+    c_single = filtered_contact_1 XOR filtered_contact_2
+
+R_object_new 禁止读取未滤波的单帧接触状态。这样可避免距离在 0.018 m 附近抖动时，奖励在双臂分支和单臂惩罚分支之间来回跳变。阈值已按本次 GUI 结果固定，不依靠继续放大阈值来掩盖抖动。
+
+
+八、分阶段实施
+--------------
+
+阶段 A：只实现接触检测，不改变奖励。
+
+1. 运行 1 个环境并开启 GUI。
+2. 分别让第一臂、第二臂和双臂靠近物体。
+3. 打印 d1、d2、候选状态、转换计数器、滤波后的 contact_1、contact_2 和 both_contact。
+4. 校准 contact_enter_threshold 和 contact_exit_threshold。
+5. 人工构造阈值附近的距离抖动，确认单帧越界不会立即翻转稳定接触状态。
+
+阶段 B：开启操作正奖励门控。
+
+1. require_bimanual_contact=True。
+2. 暂时令 lambda_single=0、lambda_progress=0，验证单臂接触时正 raw 被转换为负值。
+3. 验证单臂推动物体时 manip_object 的正值被转换为 -R_object。
+4. 验证双臂接触时正奖励被保留，两臂均未接触时正奖励被清零。
+
+阶段 C：加入单臂操作惩罚。
+
+1. 设置 lambda_single=0.02、lambda_progress=1.0。
+2. 验证单臂接触且原始 R_object<=0 时，结果严格保留原始 R_object。
+3. 验证单臂接触且原始 R_object>0 时，结果为 -0.02-R_object。
+4. 验证双臂接触操作时不触发该惩罚。
+
+阶段 D：保持原到达奖励并短训。
+
+1. 运行 8 个环境、100 至 500 iterations。
+2. 分项检查：双接触前 R_object_new 符合门控公式；reaching_object 仍按原公式输出。
+3. 检查两臂动作分支均有非零梯度。
+4. 检查策略是否能逐步缩短 d1 和 d2。
+
+阶段 E：正式训练。
+
+1. 从头训练，不继续使用旧奖励 checkpoint 做结论对比。
+2. 保持物体集、目标姿态、第二臂基座位置和 PPO 参数与对照实验一致。
+3. 只比较奖励门控前后双臂接触率、成功率和单臂操作率。
+
+
+九、验收标准
+------------
+
+代码级验收：
+
+1. contact_1、contact_2、both_contact 和两个转换计数器的 shape 均为 (num_envs,)。
+2. d1、d2 均为有限值，无 NaN、Inf。
+3. 连续 1 步满足进入或退出条件时状态不翻转，连续第 2 步满足时才翻转。
+4. reset 后两个接触状态均为 False、两个转换计数器均为 0。
+5. CPU 静态检查和 py_compile 通过。
+6. 1、8、128 个环境下均无 shape 或 device 错误。
+
+行为级验收：
+
+1. 两臂均未接触：正 R_object 清零，非正 R_object 保留。
+2. 单臂接触且原始 R_object<=0：新操作奖励严格等于原始 R_object。
+3. 单臂接触且原始 R_object>0：新操作奖励严格等于 -lambda_single-lambda_progress*R_object。
+4. 双臂同时接触但不操作：不因接触本身获得操作正奖励。
+5. 双臂同时接触并使物体接近目标：获得正奖励。
+6. 双臂同时接触但使物体远离目标：获得负奖励。
+7. 物体位姿到达目标但没有双臂稳定接触：不得触发 success 终止或 success 正奖励。
+8. raw 为正时执行双接触门控；环境总奖励仍可能因 reaching_object 为正而大于 0。
+
+训练级验收：
+
+1. bimanual_contact_rate 随训练上升。
+2. single_contact_rate 随训练下降。
+3. 两臂动作 std 和输出层梯度均不退化为 0。
+4. GUI 推理中能直接看到两臂同时接触后再推动或转动物体。
+5. 成功轨迹中不存在长期由单臂主导、另一臂远离物体的情况。
+
+
+十、风险与后续方案
+------------------
+
+1. TCP 距离不等于真实手指接触。若误判明显，改成左右指尖采样点或 PhysX ContactSensor。
+2. R_object_new 的二值门控会使操作奖励变稀疏，但原 reaching_object 保留稠密的双臂接近信号。若仍难以形成双接触，只调整接触阈值、迟滞或门控课程，不修改 reaching_object。
+3. 512 点点云可能对小物体过稀。可仅在奖励计算中使用 obj_pcd_for_grasp 的 1000 点版本，或增加点数，但需要评估 GPU 开销。
+4. 两臂可能在物体同一侧“同时接触”但无法形成有效协作。后续可增加两个接触点的最小间距、夹角或位于物体相对两侧的约束。
+5. 策略可能通过保持双接触后让物体依靠惯性运动。可要求 both_contact 在当前步和前一控制步同时成立，或对双接触丢失后的正奖励立即清零。
+6. 固定单臂惩罚过大时，策略可能宁愿远离物体也不尝试建立第二个接触。第一版只在 0.01 至 0.03 内调节 lambda_single，并用双臂到达项提供建立双接触的学习方向。
+
+
+十一、推荐的第一版参数
+----------------------
+
+    require_bimanual_contact = True
+    contact_enter_threshold = 0.018
+    contact_exit_threshold = 0.023
+    contact_confirm_steps = 2
+    lambda_single = 0.02
+    lambda_progress = 1.0
+
+GUI 标定时可通过环境变量临时覆盖，无需反复修改 Python：
+
+    GOMP_CONTACT_ENTER_THRESHOLD
+    GOMP_CONTACT_EXIT_THRESHOLD
+    GOMP_CONTACT_CONFIRM_STEPS
+    GOMP_LAMBDA_SINGLE
+    GOMP_LAMBDA_PROGRESS
+
+进入/退出阈值已根据 GUI 结果固定为 0.018/0.023 m。后续可在 0.01、0.02、0.03 中选择 lambda_single，并根据 single_contact_rate、bimanual_contact_rate 和奖励量级确定最终值。contact_confirm_steps 固定为 2，lambda_progress 第一版固定为 1.0。

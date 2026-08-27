@@ -1,3 +1,4 @@
+import os
 from typing import List
 from dataclasses import MISSING
 import isaaclab.sim as sim_utils
@@ -172,10 +173,24 @@ class RewardsAutoCfg():
     manip_object = RewTerm(func=mdp.manip_object_auto_softsticky,
                            params={
                                "object_cfg": SceneEntityCfg("object"),
+                               "ee_frame_cfg": SceneEntityCfg("ee_frame"),
+                               "ee_frame_cfg_2": SceneEntityCfg("ee_frame_2"),
                                "ignore_position": False,
                                "k_1": 0.3,
                                "k_2": 200.0,
                                "use_soft_set_goal": True,
+                               "require_bimanual_contact": True,
+                               "contact_enter_threshold": float(
+                                   os.environ.get("GOMP_CONTACT_ENTER_THRESHOLD", "0.018")
+                               ),
+                               "contact_exit_threshold": float(
+                                   os.environ.get("GOMP_CONTACT_EXIT_THRESHOLD", "0.023")
+                               ),
+                               "contact_confirm_steps": int(
+                                   os.environ.get("GOMP_CONTACT_CONFIRM_STEPS", "2")
+                               ),
+                               "lambda_single": float(os.environ.get("GOMP_LAMBDA_SINGLE", "0.02")),
+                               "lambda_progress": float(os.environ.get("GOMP_LAMBDA_PROGRESS", "1.0")),
                            },
                            weight=1.0)
 
@@ -225,6 +240,7 @@ class TerminationsAutoCfg():
                                         "ang_vel_threshold": 0.1,
                                         "stable_time": False,
                                         "success_steps": 5,
+                                        "require_bimanual_contact": True,
                                     })
 
 
@@ -243,6 +259,7 @@ class TerminationsAutoActionCfg(TerminationsAutoCfg):
                                         "ang_vel_threshold": 0.1,
                                         "stable_time": False,
                                         "success_steps": 5,
+                                        "require_bimanual_contact": True,
                                     })
 
 
@@ -261,6 +278,7 @@ class TerminationsAutoPLAYCfg(TerminationsAutoCfg):
                                         "ang_vel_threshold": 0.1,
                                         "stable_time": False,
                                         "success_steps": 5,
+                                        "require_bimanual_contact": True,
                                     })
 
 
@@ -273,6 +291,20 @@ class EventAutoCfg():
         mode="reset",
         params={
             "asset_cfg": SceneEntityCfg("robot"),
+            "reset_joint_targets": True,
+            "reset_type": "random",
+        },
+    )
+
+    # Randomize the second arm's initial joints as well.  Keeping a separate
+    # event makes the two arms independent draws while preserving their
+    # distinct default root transforms (robot_2 is placed at the configured
+    # second-robot offset).
+    reset_robot_2 = EventTerm(
+        func=mdp.reset_robot_to_default,
+        mode="reset",
+        params={
+            "asset_cfg": SceneEntityCfg("robot_2"),
             "reset_joint_targets": True,
             "reset_type": "random",
         },

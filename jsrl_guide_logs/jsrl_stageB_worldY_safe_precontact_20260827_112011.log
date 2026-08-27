@@ -1,0 +1,696 @@
+[ENV_ONLY] Selected physical GPU: 0; environments: 128; steps: 15000; headless: 1
+[INFO] Using python from: /home/shubao/isaaclab510/IsaacLab/_isaac_sim/python.sh
+/home/shubao/isaacsim510/isaac-sim-standalone-5.1.0-linux-x86_64/exts/omni.pip.cloud/pip_prebundle/requests/__init__.py:113: RequestsDependencyWarning: urllib3 (2.5.0) or chardet (7.4.3)/charset_normalizer (3.3.2) doesn't match a supported version!
+  warnings.warn(
+[INFO][AppLauncher]: Using device: cuda:0
+[INFO][AppLauncher]: Loading experience file: /home/shubao/isaaclab510/IsaacLab/apps/isaaclab.python.headless.kit
+[INFO]: Parsing configuration from: lib.tasks.franka.franka_gomp_env_cfg:FrankaGOMPEnv
+[INFO] Loaded fixed second robot: prim={ENV_REGEX_NS}/Robot_2 pos=[0.0, 0.9525, 0.0] rot_wxyz=[1.0, 0.0, 0.0, 0.0]
+Loading dumped random scale from /home/shubao/isaaclab510/IsaacLab/test_GOMP/beifen/GOMP_Robotiq/GOMP/assets/grasp_cache/fix_random_scale_23objs_512buffer_range0d8-1d2_f16d16453da807090c4237658b18fee6.json
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/5/isaaclab_il_mesh_5/gomp_isaaclab_il_mesh_5.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/15/isaaclab_il_mesh_15/gomp_isaaclab_il_mesh_15.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/82/isaaclab_il_mesh_82/gomp_isaaclab_il_mesh_82.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/20/isaaclab_il_mesh_20/gomp_isaaclab_il_mesh_20.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/22/isaaclab_il_mesh_22/gomp_isaaclab_il_mesh_22.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/23/isaaclab_il_mesh_23/gomp_isaaclab_il_mesh_23.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/24/isaaclab_il_mesh_24/gomp_isaaclab_il_mesh_24.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/26/isaaclab_il_mesh_26/gomp_isaaclab_il_mesh_26.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/28/isaaclab_il_mesh_28/gomp_isaaclab_il_mesh_28.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/30/isaaclab_il_mesh_30/gomp_isaaclab_il_mesh_30.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/31/isaaclab_il_mesh_31/gomp_isaaclab_il_mesh_31.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/34/isaaclab_il_mesh_34/gomp_isaaclab_il_mesh_34.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/35/isaaclab_il_mesh_35/gomp_isaaclab_il_mesh_35.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/42/isaaclab_il_mesh_42/gomp_isaaclab_il_mesh_42.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/49/isaaclab_il_mesh_49/isaaclab_il_mesh_49_test.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/55/isaaclab_il_mesh_55/gomp_isaaclab_il_mesh_55.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/56/isaaclab_il_mesh_56/gomp_isaaclab_il_mesh_56.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/60/isaaclab_il_mesh_60/gomp_isaaclab_il_mesh_60.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/62/isaaclab_il_mesh_62/gomp_isaaclab_il_mesh_62.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/64/isaaclab_il_mesh_64/gomp_isaaclab_il_mesh_64.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/65/isaaclab_il_mesh_65/gomp_isaaclab_il_mesh_65.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/68/isaaclab_il_mesh_68/gomp_isaaclab_il_mesh_68.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/69/isaaclab_il_mesh_69/gomp_isaaclab_il_mesh_69.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/5/isaaclab_il_mesh_5/gomp_isaaclab_il_mesh_5.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/15/isaaclab_il_mesh_15/gomp_isaaclab_il_mesh_15.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/82/isaaclab_il_mesh_82/gomp_isaaclab_il_mesh_82.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/20/isaaclab_il_mesh_20/gomp_isaaclab_il_mesh_20.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/22/isaaclab_il_mesh_22/gomp_isaaclab_il_mesh_22.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/23/isaaclab_il_mesh_23/gomp_isaaclab_il_mesh_23.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/24/isaaclab_il_mesh_24/gomp_isaaclab_il_mesh_24.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/26/isaaclab_il_mesh_26/gomp_isaaclab_il_mesh_26.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/28/isaaclab_il_mesh_28/gomp_isaaclab_il_mesh_28.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/30/isaaclab_il_mesh_30/gomp_isaaclab_il_mesh_30.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/31/isaaclab_il_mesh_31/gomp_isaaclab_il_mesh_31.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/34/isaaclab_il_mesh_34/gomp_isaaclab_il_mesh_34.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/35/isaaclab_il_mesh_35/gomp_isaaclab_il_mesh_35.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/42/isaaclab_il_mesh_42/gomp_isaaclab_il_mesh_42.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/49/isaaclab_il_mesh_49/isaaclab_il_mesh_49_test.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/55/isaaclab_il_mesh_55/gomp_isaaclab_il_mesh_55.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/56/isaaclab_il_mesh_56/gomp_isaaclab_il_mesh_56.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/60/isaaclab_il_mesh_60/gomp_isaaclab_il_mesh_60.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/62/isaaclab_il_mesh_62/gomp_isaaclab_il_mesh_62.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/64/isaaclab_il_mesh_64/gomp_isaaclab_il_mesh_64.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/65/isaaclab_il_mesh_65/gomp_isaaclab_il_mesh_65.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/68/isaaclab_il_mesh_68/gomp_isaaclab_il_mesh_68.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/69/isaaclab_il_mesh_69/gomp_isaaclab_il_mesh_69.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/5/isaaclab_il_mesh_5/gomp_isaaclab_il_mesh_5.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/15/isaaclab_il_mesh_15/gomp_isaaclab_il_mesh_15.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/82/isaaclab_il_mesh_82/gomp_isaaclab_il_mesh_82.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/20/isaaclab_il_mesh_20/gomp_isaaclab_il_mesh_20.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/22/isaaclab_il_mesh_22/gomp_isaaclab_il_mesh_22.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/23/isaaclab_il_mesh_23/gomp_isaaclab_il_mesh_23.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/24/isaaclab_il_mesh_24/gomp_isaaclab_il_mesh_24.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/26/isaaclab_il_mesh_26/gomp_isaaclab_il_mesh_26.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/28/isaaclab_il_mesh_28/gomp_isaaclab_il_mesh_28.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/30/isaaclab_il_mesh_30/gomp_isaaclab_il_mesh_30.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/31/isaaclab_il_mesh_31/gomp_isaaclab_il_mesh_31.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/34/isaaclab_il_mesh_34/gomp_isaaclab_il_mesh_34.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/35/isaaclab_il_mesh_35/gomp_isaaclab_il_mesh_35.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/42/isaaclab_il_mesh_42/gomp_isaaclab_il_mesh_42.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/49/isaaclab_il_mesh_49/isaaclab_il_mesh_49_test.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/55/isaaclab_il_mesh_55/gomp_isaaclab_il_mesh_55.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/56/isaaclab_il_mesh_56/gomp_isaaclab_il_mesh_56.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/60/isaaclab_il_mesh_60/gomp_isaaclab_il_mesh_60.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/62/isaaclab_il_mesh_62/gomp_isaaclab_il_mesh_62.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/64/isaaclab_il_mesh_64/gomp_isaaclab_il_mesh_64.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/65/isaaclab_il_mesh_65/gomp_isaaclab_il_mesh_65.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/68/isaaclab_il_mesh_68/gomp_isaaclab_il_mesh_68.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/69/isaaclab_il_mesh_69/gomp_isaaclab_il_mesh_69.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/5/isaaclab_il_mesh_5/gomp_isaaclab_il_mesh_5.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/15/isaaclab_il_mesh_15/gomp_isaaclab_il_mesh_15.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/82/isaaclab_il_mesh_82/gomp_isaaclab_il_mesh_82.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/20/isaaclab_il_mesh_20/gomp_isaaclab_il_mesh_20.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/22/isaaclab_il_mesh_22/gomp_isaaclab_il_mesh_22.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/23/isaaclab_il_mesh_23/gomp_isaaclab_il_mesh_23.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/24/isaaclab_il_mesh_24/gomp_isaaclab_il_mesh_24.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/26/isaaclab_il_mesh_26/gomp_isaaclab_il_mesh_26.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/28/isaaclab_il_mesh_28/gomp_isaaclab_il_mesh_28.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/30/isaaclab_il_mesh_30/gomp_isaaclab_il_mesh_30.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/31/isaaclab_il_mesh_31/gomp_isaaclab_il_mesh_31.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/34/isaaclab_il_mesh_34/gomp_isaaclab_il_mesh_34.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/35/isaaclab_il_mesh_35/gomp_isaaclab_il_mesh_35.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/42/isaaclab_il_mesh_42/gomp_isaaclab_il_mesh_42.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/49/isaaclab_il_mesh_49/isaaclab_il_mesh_49_test.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/55/isaaclab_il_mesh_55/gomp_isaaclab_il_mesh_55.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/56/isaaclab_il_mesh_56/gomp_isaaclab_il_mesh_56.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/60/isaaclab_il_mesh_60/gomp_isaaclab_il_mesh_60.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/62/isaaclab_il_mesh_62/gomp_isaaclab_il_mesh_62.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/64/isaaclab_il_mesh_64/gomp_isaaclab_il_mesh_64.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/65/isaaclab_il_mesh_65/gomp_isaaclab_il_mesh_65.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/68/isaaclab_il_mesh_68/gomp_isaaclab_il_mesh_68.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/69/isaaclab_il_mesh_69/gomp_isaaclab_il_mesh_69.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/5/isaaclab_il_mesh_5/gomp_isaaclab_il_mesh_5.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/15/isaaclab_il_mesh_15/gomp_isaaclab_il_mesh_15.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/82/isaaclab_il_mesh_82/gomp_isaaclab_il_mesh_82.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/20/isaaclab_il_mesh_20/gomp_isaaclab_il_mesh_20.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/22/isaaclab_il_mesh_22/gomp_isaaclab_il_mesh_22.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/23/isaaclab_il_mesh_23/gomp_isaaclab_il_mesh_23.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/24/isaaclab_il_mesh_24/gomp_isaaclab_il_mesh_24.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/26/isaaclab_il_mesh_26/gomp_isaaclab_il_mesh_26.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/28/isaaclab_il_mesh_28/gomp_isaaclab_il_mesh_28.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/30/isaaclab_il_mesh_30/gomp_isaaclab_il_mesh_30.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/31/isaaclab_il_mesh_31/gomp_isaaclab_il_mesh_31.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/34/isaaclab_il_mesh_34/gomp_isaaclab_il_mesh_34.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/35/isaaclab_il_mesh_35/gomp_isaaclab_il_mesh_35.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/42/isaaclab_il_mesh_42/gomp_isaaclab_il_mesh_42.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/49/isaaclab_il_mesh_49/isaaclab_il_mesh_49_test.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/55/isaaclab_il_mesh_55/gomp_isaaclab_il_mesh_55.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/56/isaaclab_il_mesh_56/gomp_isaaclab_il_mesh_56.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/60/isaaclab_il_mesh_60/gomp_isaaclab_il_mesh_60.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/62/isaaclab_il_mesh_62/gomp_isaaclab_il_mesh_62.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/64/isaaclab_il_mesh_64/gomp_isaaclab_il_mesh_64.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/65/isaaclab_il_mesh_65/gomp_isaaclab_il_mesh_65.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/68/isaaclab_il_mesh_68/gomp_isaaclab_il_mesh_68.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/69/isaaclab_il_mesh_69/gomp_isaaclab_il_mesh_69.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/5/isaaclab_il_mesh_5/gomp_isaaclab_il_mesh_5.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/15/isaaclab_il_mesh_15/gomp_isaaclab_il_mesh_15.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/82/isaaclab_il_mesh_82/gomp_isaaclab_il_mesh_82.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/20/isaaclab_il_mesh_20/gomp_isaaclab_il_mesh_20.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/22/isaaclab_il_mesh_22/gomp_isaaclab_il_mesh_22.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/23/isaaclab_il_mesh_23/gomp_isaaclab_il_mesh_23.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/24/isaaclab_il_mesh_24/gomp_isaaclab_il_mesh_24.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/26/isaaclab_il_mesh_26/gomp_isaaclab_il_mesh_26.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/28/isaaclab_il_mesh_28/gomp_isaaclab_il_mesh_28.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/30/isaaclab_il_mesh_30/gomp_isaaclab_il_mesh_30.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/31/isaaclab_il_mesh_31/gomp_isaaclab_il_mesh_31.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/34/isaaclab_il_mesh_34/gomp_isaaclab_il_mesh_34.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/35/isaaclab_il_mesh_35/gomp_isaaclab_il_mesh_35.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/42/isaaclab_il_mesh_42/gomp_isaaclab_il_mesh_42.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/49/isaaclab_il_mesh_49/isaaclab_il_mesh_49_test.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/55/isaaclab_il_mesh_55/gomp_isaaclab_il_mesh_55.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/56/isaaclab_il_mesh_56/gomp_isaaclab_il_mesh_56.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/60/isaaclab_il_mesh_60/gomp_isaaclab_il_mesh_60.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/62/isaaclab_il_mesh_62/gomp_isaaclab_il_mesh_62.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/64/isaaclab_il_mesh_64/gomp_isaaclab_il_mesh_64.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/65/isaaclab_il_mesh_65/gomp_isaaclab_il_mesh_65.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/68/isaaclab_il_mesh_68/gomp_isaaclab_il_mesh_68.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/69/isaaclab_il_mesh_69/gomp_isaaclab_il_mesh_69.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/5/isaaclab_il_mesh_5/gomp_isaaclab_il_mesh_5.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/15/isaaclab_il_mesh_15/gomp_isaaclab_il_mesh_15.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/82/isaaclab_il_mesh_82/gomp_isaaclab_il_mesh_82.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/20/isaaclab_il_mesh_20/gomp_isaaclab_il_mesh_20.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/22/isaaclab_il_mesh_22/gomp_isaaclab_il_mesh_22.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/23/isaaclab_il_mesh_23/gomp_isaaclab_il_mesh_23.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/24/isaaclab_il_mesh_24/gomp_isaaclab_il_mesh_24.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/26/isaaclab_il_mesh_26/gomp_isaaclab_il_mesh_26.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/28/isaaclab_il_mesh_28/gomp_isaaclab_il_mesh_28.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/30/isaaclab_il_mesh_30/gomp_isaaclab_il_mesh_30.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/31/isaaclab_il_mesh_31/gomp_isaaclab_il_mesh_31.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/34/isaaclab_il_mesh_34/gomp_isaaclab_il_mesh_34.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/35/isaaclab_il_mesh_35/gomp_isaaclab_il_mesh_35.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/42/isaaclab_il_mesh_42/gomp_isaaclab_il_mesh_42.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/49/isaaclab_il_mesh_49/isaaclab_il_mesh_49_test.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/55/isaaclab_il_mesh_55/gomp_isaaclab_il_mesh_55.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/56/isaaclab_il_mesh_56/gomp_isaaclab_il_mesh_56.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/60/isaaclab_il_mesh_60/gomp_isaaclab_il_mesh_60.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/62/isaaclab_il_mesh_62/gomp_isaaclab_il_mesh_62.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/64/isaaclab_il_mesh_64/gomp_isaaclab_il_mesh_64.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/65/isaaclab_il_mesh_65/gomp_isaaclab_il_mesh_65.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/68/isaaclab_il_mesh_68/gomp_isaaclab_il_mesh_68.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/69/isaaclab_il_mesh_69/gomp_isaaclab_il_mesh_69.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/5/isaaclab_il_mesh_5/gomp_isaaclab_il_mesh_5.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/15/isaaclab_il_mesh_15/gomp_isaaclab_il_mesh_15.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/82/isaaclab_il_mesh_82/gomp_isaaclab_il_mesh_82.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/20/isaaclab_il_mesh_20/gomp_isaaclab_il_mesh_20.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/22/isaaclab_il_mesh_22/gomp_isaaclab_il_mesh_22.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/23/isaaclab_il_mesh_23/gomp_isaaclab_il_mesh_23.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/24/isaaclab_il_mesh_24/gomp_isaaclab_il_mesh_24.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/26/isaaclab_il_mesh_26/gomp_isaaclab_il_mesh_26.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/28/isaaclab_il_mesh_28/gomp_isaaclab_il_mesh_28.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/30/isaaclab_il_mesh_30/gomp_isaaclab_il_mesh_30.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/31/isaaclab_il_mesh_31/gomp_isaaclab_il_mesh_31.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/34/isaaclab_il_mesh_34/gomp_isaaclab_il_mesh_34.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/35/isaaclab_il_mesh_35/gomp_isaaclab_il_mesh_35.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/42/isaaclab_il_mesh_42/gomp_isaaclab_il_mesh_42.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/49/isaaclab_il_mesh_49/isaaclab_il_mesh_49_test.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/55/isaaclab_il_mesh_55/gomp_isaaclab_il_mesh_55.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/56/isaaclab_il_mesh_56/gomp_isaaclab_il_mesh_56.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/60/isaaclab_il_mesh_60/gomp_isaaclab_il_mesh_60.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/62/isaaclab_il_mesh_62/gomp_isaaclab_il_mesh_62.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/64/isaaclab_il_mesh_64/gomp_isaaclab_il_mesh_64.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/65/isaaclab_il_mesh_65/gomp_isaaclab_il_mesh_65.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/68/isaaclab_il_mesh_68/gomp_isaaclab_il_mesh_68.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/69/isaaclab_il_mesh_69/gomp_isaaclab_il_mesh_69.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/5/isaaclab_il_mesh_5/gomp_isaaclab_il_mesh_5.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/15/isaaclab_il_mesh_15/gomp_isaaclab_il_mesh_15.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/82/isaaclab_il_mesh_82/gomp_isaaclab_il_mesh_82.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/20/isaaclab_il_mesh_20/gomp_isaaclab_il_mesh_20.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/22/isaaclab_il_mesh_22/gomp_isaaclab_il_mesh_22.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/23/isaaclab_il_mesh_23/gomp_isaaclab_il_mesh_23.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/24/isaaclab_il_mesh_24/gomp_isaaclab_il_mesh_24.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/26/isaaclab_il_mesh_26/gomp_isaaclab_il_mesh_26.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/28/isaaclab_il_mesh_28/gomp_isaaclab_il_mesh_28.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/30/isaaclab_il_mesh_30/gomp_isaaclab_il_mesh_30.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/31/isaaclab_il_mesh_31/gomp_isaaclab_il_mesh_31.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/34/isaaclab_il_mesh_34/gomp_isaaclab_il_mesh_34.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/35/isaaclab_il_mesh_35/gomp_isaaclab_il_mesh_35.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/42/isaaclab_il_mesh_42/gomp_isaaclab_il_mesh_42.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/49/isaaclab_il_mesh_49/isaaclab_il_mesh_49_test.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/55/isaaclab_il_mesh_55/gomp_isaaclab_il_mesh_55.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/56/isaaclab_il_mesh_56/gomp_isaaclab_il_mesh_56.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/60/isaaclab_il_mesh_60/gomp_isaaclab_il_mesh_60.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/62/isaaclab_il_mesh_62/gomp_isaaclab_il_mesh_62.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/64/isaaclab_il_mesh_64/gomp_isaaclab_il_mesh_64.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/65/isaaclab_il_mesh_65/gomp_isaaclab_il_mesh_65.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/68/isaaclab_il_mesh_68/gomp_isaaclab_il_mesh_68.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/69/isaaclab_il_mesh_69/gomp_isaaclab_il_mesh_69.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/5/isaaclab_il_mesh_5/gomp_isaaclab_il_mesh_5.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/15/isaaclab_il_mesh_15/gomp_isaaclab_il_mesh_15.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/82/isaaclab_il_mesh_82/gomp_isaaclab_il_mesh_82.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/20/isaaclab_il_mesh_20/gomp_isaaclab_il_mesh_20.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/22/isaaclab_il_mesh_22/gomp_isaaclab_il_mesh_22.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/23/isaaclab_il_mesh_23/gomp_isaaclab_il_mesh_23.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/24/isaaclab_il_mesh_24/gomp_isaaclab_il_mesh_24.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/26/isaaclab_il_mesh_26/gomp_isaaclab_il_mesh_26.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/28/isaaclab_il_mesh_28/gomp_isaaclab_il_mesh_28.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/30/isaaclab_il_mesh_30/gomp_isaaclab_il_mesh_30.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/31/isaaclab_il_mesh_31/gomp_isaaclab_il_mesh_31.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/34/isaaclab_il_mesh_34/gomp_isaaclab_il_mesh_34.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/35/isaaclab_il_mesh_35/gomp_isaaclab_il_mesh_35.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/42/isaaclab_il_mesh_42/gomp_isaaclab_il_mesh_42.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/49/isaaclab_il_mesh_49/isaaclab_il_mesh_49_test.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/55/isaaclab_il_mesh_55/gomp_isaaclab_il_mesh_55.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/56/isaaclab_il_mesh_56/gomp_isaaclab_il_mesh_56.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/60/isaaclab_il_mesh_60/gomp_isaaclab_il_mesh_60.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/62/isaaclab_il_mesh_62/gomp_isaaclab_il_mesh_62.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/64/isaaclab_il_mesh_64/gomp_isaaclab_il_mesh_64.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/65/isaaclab_il_mesh_65/gomp_isaaclab_il_mesh_65.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/68/isaaclab_il_mesh_68/gomp_isaaclab_il_mesh_68.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/69/isaaclab_il_mesh_69/gomp_isaaclab_il_mesh_69.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/5/isaaclab_il_mesh_5/gomp_isaaclab_il_mesh_5.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/15/isaaclab_il_mesh_15/gomp_isaaclab_il_mesh_15.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/82/isaaclab_il_mesh_82/gomp_isaaclab_il_mesh_82.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/20/isaaclab_il_mesh_20/gomp_isaaclab_il_mesh_20.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/22/isaaclab_il_mesh_22/gomp_isaaclab_il_mesh_22.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/23/isaaclab_il_mesh_23/gomp_isaaclab_il_mesh_23.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/24/isaaclab_il_mesh_24/gomp_isaaclab_il_mesh_24.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/26/isaaclab_il_mesh_26/gomp_isaaclab_il_mesh_26.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/28/isaaclab_il_mesh_28/gomp_isaaclab_il_mesh_28.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/30/isaaclab_il_mesh_30/gomp_isaaclab_il_mesh_30.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/31/isaaclab_il_mesh_31/gomp_isaaclab_il_mesh_31.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/34/isaaclab_il_mesh_34/gomp_isaaclab_il_mesh_34.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/35/isaaclab_il_mesh_35/gomp_isaaclab_il_mesh_35.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/42/isaaclab_il_mesh_42/gomp_isaaclab_il_mesh_42.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/49/isaaclab_il_mesh_49/isaaclab_il_mesh_49_test.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/55/isaaclab_il_mesh_55/gomp_isaaclab_il_mesh_55.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/56/isaaclab_il_mesh_56/gomp_isaaclab_il_mesh_56.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/60/isaaclab_il_mesh_60/gomp_isaaclab_il_mesh_60.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/62/isaaclab_il_mesh_62/gomp_isaaclab_il_mesh_62.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/64/isaaclab_il_mesh_64/gomp_isaaclab_il_mesh_64.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/65/isaaclab_il_mesh_65/gomp_isaaclab_il_mesh_65.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/68/isaaclab_il_mesh_68/gomp_isaaclab_il_mesh_68.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/69/isaaclab_il_mesh_69/gomp_isaaclab_il_mesh_69.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/5/isaaclab_il_mesh_5/gomp_isaaclab_il_mesh_5.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/15/isaaclab_il_mesh_15/gomp_isaaclab_il_mesh_15.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/82/isaaclab_il_mesh_82/gomp_isaaclab_il_mesh_82.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/20/isaaclab_il_mesh_20/gomp_isaaclab_il_mesh_20.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/22/isaaclab_il_mesh_22/gomp_isaaclab_il_mesh_22.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/23/isaaclab_il_mesh_23/gomp_isaaclab_il_mesh_23.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/24/isaaclab_il_mesh_24/gomp_isaaclab_il_mesh_24.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/26/isaaclab_il_mesh_26/gomp_isaaclab_il_mesh_26.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/28/isaaclab_il_mesh_28/gomp_isaaclab_il_mesh_28.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/30/isaaclab_il_mesh_30/gomp_isaaclab_il_mesh_30.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/31/isaaclab_il_mesh_31/gomp_isaaclab_il_mesh_31.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/34/isaaclab_il_mesh_34/gomp_isaaclab_il_mesh_34.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/35/isaaclab_il_mesh_35/gomp_isaaclab_il_mesh_35.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/42/isaaclab_il_mesh_42/gomp_isaaclab_il_mesh_42.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/49/isaaclab_il_mesh_49/isaaclab_il_mesh_49_test.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/55/isaaclab_il_mesh_55/gomp_isaaclab_il_mesh_55.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/56/isaaclab_il_mesh_56/gomp_isaaclab_il_mesh_56.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/60/isaaclab_il_mesh_60/gomp_isaaclab_il_mesh_60.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/62/isaaclab_il_mesh_62/gomp_isaaclab_il_mesh_62.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/64/isaaclab_il_mesh_64/gomp_isaaclab_il_mesh_64.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/65/isaaclab_il_mesh_65/gomp_isaaclab_il_mesh_65.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/68/isaaclab_il_mesh_68/gomp_isaaclab_il_mesh_68.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/69/isaaclab_il_mesh_69/gomp_isaaclab_il_mesh_69.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/5/isaaclab_il_mesh_5/gomp_isaaclab_il_mesh_5.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/15/isaaclab_il_mesh_15/gomp_isaaclab_il_mesh_15.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/82/isaaclab_il_mesh_82/gomp_isaaclab_il_mesh_82.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/20/isaaclab_il_mesh_20/gomp_isaaclab_il_mesh_20.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/22/isaaclab_il_mesh_22/gomp_isaaclab_il_mesh_22.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/23/isaaclab_il_mesh_23/gomp_isaaclab_il_mesh_23.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/24/isaaclab_il_mesh_24/gomp_isaaclab_il_mesh_24.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/26/isaaclab_il_mesh_26/gomp_isaaclab_il_mesh_26.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/28/isaaclab_il_mesh_28/gomp_isaaclab_il_mesh_28.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/30/isaaclab_il_mesh_30/gomp_isaaclab_il_mesh_30.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/31/isaaclab_il_mesh_31/gomp_isaaclab_il_mesh_31.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/34/isaaclab_il_mesh_34/gomp_isaaclab_il_mesh_34.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/35/isaaclab_il_mesh_35/gomp_isaaclab_il_mesh_35.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/42/isaaclab_il_mesh_42/gomp_isaaclab_il_mesh_42.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/49/isaaclab_il_mesh_49/isaaclab_il_mesh_49_test.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/55/isaaclab_il_mesh_55/gomp_isaaclab_il_mesh_55.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/56/isaaclab_il_mesh_56/gomp_isaaclab_il_mesh_56.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/60/isaaclab_il_mesh_60/gomp_isaaclab_il_mesh_60.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/62/isaaclab_il_mesh_62/gomp_isaaclab_il_mesh_62.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/64/isaaclab_il_mesh_64/gomp_isaaclab_il_mesh_64.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/65/isaaclab_il_mesh_65/gomp_isaaclab_il_mesh_65.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/68/isaaclab_il_mesh_68/gomp_isaaclab_il_mesh_68.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/69/isaaclab_il_mesh_69/gomp_isaaclab_il_mesh_69.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/5/isaaclab_il_mesh_5/gomp_isaaclab_il_mesh_5.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/15/isaaclab_il_mesh_15/gomp_isaaclab_il_mesh_15.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/82/isaaclab_il_mesh_82/gomp_isaaclab_il_mesh_82.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/20/isaaclab_il_mesh_20/gomp_isaaclab_il_mesh_20.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/22/isaaclab_il_mesh_22/gomp_isaaclab_il_mesh_22.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/23/isaaclab_il_mesh_23/gomp_isaaclab_il_mesh_23.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/24/isaaclab_il_mesh_24/gomp_isaaclab_il_mesh_24.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/26/isaaclab_il_mesh_26/gomp_isaaclab_il_mesh_26.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/28/isaaclab_il_mesh_28/gomp_isaaclab_il_mesh_28.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/30/isaaclab_il_mesh_30/gomp_isaaclab_il_mesh_30.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/31/isaaclab_il_mesh_31/gomp_isaaclab_il_mesh_31.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/34/isaaclab_il_mesh_34/gomp_isaaclab_il_mesh_34.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/35/isaaclab_il_mesh_35/gomp_isaaclab_il_mesh_35.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/42/isaaclab_il_mesh_42/gomp_isaaclab_il_mesh_42.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/49/isaaclab_il_mesh_49/isaaclab_il_mesh_49_test.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/55/isaaclab_il_mesh_55/gomp_isaaclab_il_mesh_55.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/56/isaaclab_il_mesh_56/gomp_isaaclab_il_mesh_56.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/60/isaaclab_il_mesh_60/gomp_isaaclab_il_mesh_60.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/62/isaaclab_il_mesh_62/gomp_isaaclab_il_mesh_62.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/64/isaaclab_il_mesh_64/gomp_isaaclab_il_mesh_64.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/65/isaaclab_il_mesh_65/gomp_isaaclab_il_mesh_65.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/68/isaaclab_il_mesh_68/gomp_isaaclab_il_mesh_68.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/69/isaaclab_il_mesh_69/gomp_isaaclab_il_mesh_69.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/5/isaaclab_il_mesh_5/gomp_isaaclab_il_mesh_5.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/15/isaaclab_il_mesh_15/gomp_isaaclab_il_mesh_15.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/82/isaaclab_il_mesh_82/gomp_isaaclab_il_mesh_82.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/20/isaaclab_il_mesh_20/gomp_isaaclab_il_mesh_20.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/22/isaaclab_il_mesh_22/gomp_isaaclab_il_mesh_22.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/23/isaaclab_il_mesh_23/gomp_isaaclab_il_mesh_23.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/24/isaaclab_il_mesh_24/gomp_isaaclab_il_mesh_24.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/26/isaaclab_il_mesh_26/gomp_isaaclab_il_mesh_26.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/28/isaaclab_il_mesh_28/gomp_isaaclab_il_mesh_28.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/30/isaaclab_il_mesh_30/gomp_isaaclab_il_mesh_30.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/31/isaaclab_il_mesh_31/gomp_isaaclab_il_mesh_31.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/34/isaaclab_il_mesh_34/gomp_isaaclab_il_mesh_34.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/35/isaaclab_il_mesh_35/gomp_isaaclab_il_mesh_35.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/42/isaaclab_il_mesh_42/gomp_isaaclab_il_mesh_42.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/49/isaaclab_il_mesh_49/isaaclab_il_mesh_49_test.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/55/isaaclab_il_mesh_55/gomp_isaaclab_il_mesh_55.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/56/isaaclab_il_mesh_56/gomp_isaaclab_il_mesh_56.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/60/isaaclab_il_mesh_60/gomp_isaaclab_il_mesh_60.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/62/isaaclab_il_mesh_62/gomp_isaaclab_il_mesh_62.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/64/isaaclab_il_mesh_64/gomp_isaaclab_il_mesh_64.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/65/isaaclab_il_mesh_65/gomp_isaaclab_il_mesh_65.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/68/isaaclab_il_mesh_68/gomp_isaaclab_il_mesh_68.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/69/isaaclab_il_mesh_69/gomp_isaaclab_il_mesh_69.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/5/isaaclab_il_mesh_5/gomp_isaaclab_il_mesh_5.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/15/isaaclab_il_mesh_15/gomp_isaaclab_il_mesh_15.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/82/isaaclab_il_mesh_82/gomp_isaaclab_il_mesh_82.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/20/isaaclab_il_mesh_20/gomp_isaaclab_il_mesh_20.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/22/isaaclab_il_mesh_22/gomp_isaaclab_il_mesh_22.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/23/isaaclab_il_mesh_23/gomp_isaaclab_il_mesh_23.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/24/isaaclab_il_mesh_24/gomp_isaaclab_il_mesh_24.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/26/isaaclab_il_mesh_26/gomp_isaaclab_il_mesh_26.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/28/isaaclab_il_mesh_28/gomp_isaaclab_il_mesh_28.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/30/isaaclab_il_mesh_30/gomp_isaaclab_il_mesh_30.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/31/isaaclab_il_mesh_31/gomp_isaaclab_il_mesh_31.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/34/isaaclab_il_mesh_34/gomp_isaaclab_il_mesh_34.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/35/isaaclab_il_mesh_35/gomp_isaaclab_il_mesh_35.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/42/isaaclab_il_mesh_42/gomp_isaaclab_il_mesh_42.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/49/isaaclab_il_mesh_49/isaaclab_il_mesh_49_test.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/55/isaaclab_il_mesh_55/gomp_isaaclab_il_mesh_55.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/56/isaaclab_il_mesh_56/gomp_isaaclab_il_mesh_56.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/60/isaaclab_il_mesh_60/gomp_isaaclab_il_mesh_60.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/62/isaaclab_il_mesh_62/gomp_isaaclab_il_mesh_62.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/64/isaaclab_il_mesh_64/gomp_isaaclab_il_mesh_64.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/65/isaaclab_il_mesh_65/gomp_isaaclab_il_mesh_65.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/68/isaaclab_il_mesh_68/gomp_isaaclab_il_mesh_68.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/69/isaaclab_il_mesh_69/gomp_isaaclab_il_mesh_69.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/5/isaaclab_il_mesh_5/gomp_isaaclab_il_mesh_5.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/15/isaaclab_il_mesh_15/gomp_isaaclab_il_mesh_15.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/82/isaaclab_il_mesh_82/gomp_isaaclab_il_mesh_82.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/20/isaaclab_il_mesh_20/gomp_isaaclab_il_mesh_20.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/22/isaaclab_il_mesh_22/gomp_isaaclab_il_mesh_22.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/23/isaaclab_il_mesh_23/gomp_isaaclab_il_mesh_23.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/24/isaaclab_il_mesh_24/gomp_isaaclab_il_mesh_24.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/26/isaaclab_il_mesh_26/gomp_isaaclab_il_mesh_26.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/28/isaaclab_il_mesh_28/gomp_isaaclab_il_mesh_28.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/30/isaaclab_il_mesh_30/gomp_isaaclab_il_mesh_30.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/31/isaaclab_il_mesh_31/gomp_isaaclab_il_mesh_31.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/34/isaaclab_il_mesh_34/gomp_isaaclab_il_mesh_34.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/35/isaaclab_il_mesh_35/gomp_isaaclab_il_mesh_35.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/42/isaaclab_il_mesh_42/gomp_isaaclab_il_mesh_42.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/49/isaaclab_il_mesh_49/isaaclab_il_mesh_49_test.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/55/isaaclab_il_mesh_55/gomp_isaaclab_il_mesh_55.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/56/isaaclab_il_mesh_56/gomp_isaaclab_il_mesh_56.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/60/isaaclab_il_mesh_60/gomp_isaaclab_il_mesh_60.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/62/isaaclab_il_mesh_62/gomp_isaaclab_il_mesh_62.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/64/isaaclab_il_mesh_64/gomp_isaaclab_il_mesh_64.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/65/isaaclab_il_mesh_65/gomp_isaaclab_il_mesh_65.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/68/isaaclab_il_mesh_68/gomp_isaaclab_il_mesh_68.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/69/isaaclab_il_mesh_69/gomp_isaaclab_il_mesh_69.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/5/isaaclab_il_mesh_5/gomp_isaaclab_il_mesh_5.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/15/isaaclab_il_mesh_15/gomp_isaaclab_il_mesh_15.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/82/isaaclab_il_mesh_82/gomp_isaaclab_il_mesh_82.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/20/isaaclab_il_mesh_20/gomp_isaaclab_il_mesh_20.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/22/isaaclab_il_mesh_22/gomp_isaaclab_il_mesh_22.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/23/isaaclab_il_mesh_23/gomp_isaaclab_il_mesh_23.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/24/isaaclab_il_mesh_24/gomp_isaaclab_il_mesh_24.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/26/isaaclab_il_mesh_26/gomp_isaaclab_il_mesh_26.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/28/isaaclab_il_mesh_28/gomp_isaaclab_il_mesh_28.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/30/isaaclab_il_mesh_30/gomp_isaaclab_il_mesh_30.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/31/isaaclab_il_mesh_31/gomp_isaaclab_il_mesh_31.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/34/isaaclab_il_mesh_34/gomp_isaaclab_il_mesh_34.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/35/isaaclab_il_mesh_35/gomp_isaaclab_il_mesh_35.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/42/isaaclab_il_mesh_42/gomp_isaaclab_il_mesh_42.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/49/isaaclab_il_mesh_49/isaaclab_il_mesh_49_test.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/55/isaaclab_il_mesh_55/gomp_isaaclab_il_mesh_55.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/56/isaaclab_il_mesh_56/gomp_isaaclab_il_mesh_56.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/60/isaaclab_il_mesh_60/gomp_isaaclab_il_mesh_60.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/62/isaaclab_il_mesh_62/gomp_isaaclab_il_mesh_62.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/64/isaaclab_il_mesh_64/gomp_isaaclab_il_mesh_64.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/65/isaaclab_il_mesh_65/gomp_isaaclab_il_mesh_65.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/68/isaaclab_il_mesh_68/gomp_isaaclab_il_mesh_68.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/69/isaaclab_il_mesh_69/gomp_isaaclab_il_mesh_69.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/5/isaaclab_il_mesh_5/gomp_isaaclab_il_mesh_5.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/15/isaaclab_il_mesh_15/gomp_isaaclab_il_mesh_15.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/82/isaaclab_il_mesh_82/gomp_isaaclab_il_mesh_82.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/20/isaaclab_il_mesh_20/gomp_isaaclab_il_mesh_20.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/22/isaaclab_il_mesh_22/gomp_isaaclab_il_mesh_22.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/23/isaaclab_il_mesh_23/gomp_isaaclab_il_mesh_23.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/24/isaaclab_il_mesh_24/gomp_isaaclab_il_mesh_24.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/26/isaaclab_il_mesh_26/gomp_isaaclab_il_mesh_26.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/28/isaaclab_il_mesh_28/gomp_isaaclab_il_mesh_28.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/30/isaaclab_il_mesh_30/gomp_isaaclab_il_mesh_30.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/31/isaaclab_il_mesh_31/gomp_isaaclab_il_mesh_31.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/34/isaaclab_il_mesh_34/gomp_isaaclab_il_mesh_34.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/35/isaaclab_il_mesh_35/gomp_isaaclab_il_mesh_35.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/42/isaaclab_il_mesh_42/gomp_isaaclab_il_mesh_42.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/49/isaaclab_il_mesh_49/isaaclab_il_mesh_49_test.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/55/isaaclab_il_mesh_55/gomp_isaaclab_il_mesh_55.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/56/isaaclab_il_mesh_56/gomp_isaaclab_il_mesh_56.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/60/isaaclab_il_mesh_60/gomp_isaaclab_il_mesh_60.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/62/isaaclab_il_mesh_62/gomp_isaaclab_il_mesh_62.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/64/isaaclab_il_mesh_64/gomp_isaaclab_il_mesh_64.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/65/isaaclab_il_mesh_65/gomp_isaaclab_il_mesh_65.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/68/isaaclab_il_mesh_68/gomp_isaaclab_il_mesh_68.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/69/isaaclab_il_mesh_69/gomp_isaaclab_il_mesh_69.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/5/isaaclab_il_mesh_5/gomp_isaaclab_il_mesh_5.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/15/isaaclab_il_mesh_15/gomp_isaaclab_il_mesh_15.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/82/isaaclab_il_mesh_82/gomp_isaaclab_il_mesh_82.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/20/isaaclab_il_mesh_20/gomp_isaaclab_il_mesh_20.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/22/isaaclab_il_mesh_22/gomp_isaaclab_il_mesh_22.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/23/isaaclab_il_mesh_23/gomp_isaaclab_il_mesh_23.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/24/isaaclab_il_mesh_24/gomp_isaaclab_il_mesh_24.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/26/isaaclab_il_mesh_26/gomp_isaaclab_il_mesh_26.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/28/isaaclab_il_mesh_28/gomp_isaaclab_il_mesh_28.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/30/isaaclab_il_mesh_30/gomp_isaaclab_il_mesh_30.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/31/isaaclab_il_mesh_31/gomp_isaaclab_il_mesh_31.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/34/isaaclab_il_mesh_34/gomp_isaaclab_il_mesh_34.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/35/isaaclab_il_mesh_35/gomp_isaaclab_il_mesh_35.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/42/isaaclab_il_mesh_42/gomp_isaaclab_il_mesh_42.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/49/isaaclab_il_mesh_49/isaaclab_il_mesh_49_test.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/55/isaaclab_il_mesh_55/gomp_isaaclab_il_mesh_55.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/56/isaaclab_il_mesh_56/gomp_isaaclab_il_mesh_56.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/60/isaaclab_il_mesh_60/gomp_isaaclab_il_mesh_60.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/62/isaaclab_il_mesh_62/gomp_isaaclab_il_mesh_62.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/64/isaaclab_il_mesh_64/gomp_isaaclab_il_mesh_64.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/65/isaaclab_il_mesh_65/gomp_isaaclab_il_mesh_65.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/68/isaaclab_il_mesh_68/gomp_isaaclab_il_mesh_68.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/69/isaaclab_il_mesh_69/gomp_isaaclab_il_mesh_69.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/5/isaaclab_il_mesh_5/gomp_isaaclab_il_mesh_5.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/15/isaaclab_il_mesh_15/gomp_isaaclab_il_mesh_15.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/82/isaaclab_il_mesh_82/gomp_isaaclab_il_mesh_82.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/20/isaaclab_il_mesh_20/gomp_isaaclab_il_mesh_20.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/22/isaaclab_il_mesh_22/gomp_isaaclab_il_mesh_22.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/23/isaaclab_il_mesh_23/gomp_isaaclab_il_mesh_23.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/24/isaaclab_il_mesh_24/gomp_isaaclab_il_mesh_24.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/26/isaaclab_il_mesh_26/gomp_isaaclab_il_mesh_26.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/28/isaaclab_il_mesh_28/gomp_isaaclab_il_mesh_28.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/30/isaaclab_il_mesh_30/gomp_isaaclab_il_mesh_30.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/31/isaaclab_il_mesh_31/gomp_isaaclab_il_mesh_31.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/34/isaaclab_il_mesh_34/gomp_isaaclab_il_mesh_34.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/35/isaaclab_il_mesh_35/gomp_isaaclab_il_mesh_35.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/42/isaaclab_il_mesh_42/gomp_isaaclab_il_mesh_42.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/49/isaaclab_il_mesh_49/isaaclab_il_mesh_49_test.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/55/isaaclab_il_mesh_55/gomp_isaaclab_il_mesh_55.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/56/isaaclab_il_mesh_56/gomp_isaaclab_il_mesh_56.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/60/isaaclab_il_mesh_60/gomp_isaaclab_il_mesh_60.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/62/isaaclab_il_mesh_62/gomp_isaaclab_il_mesh_62.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/64/isaaclab_il_mesh_64/gomp_isaaclab_il_mesh_64.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/65/isaaclab_il_mesh_65/gomp_isaaclab_il_mesh_65.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/68/isaaclab_il_mesh_68/gomp_isaaclab_il_mesh_68.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/69/isaaclab_il_mesh_69/gomp_isaaclab_il_mesh_69.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/5/isaaclab_il_mesh_5/gomp_isaaclab_il_mesh_5.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/15/isaaclab_il_mesh_15/gomp_isaaclab_il_mesh_15.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/82/isaaclab_il_mesh_82/gomp_isaaclab_il_mesh_82.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/20/isaaclab_il_mesh_20/gomp_isaaclab_il_mesh_20.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/22/isaaclab_il_mesh_22/gomp_isaaclab_il_mesh_22.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/23/isaaclab_il_mesh_23/gomp_isaaclab_il_mesh_23.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/24/isaaclab_il_mesh_24/gomp_isaaclab_il_mesh_24.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/26/isaaclab_il_mesh_26/gomp_isaaclab_il_mesh_26.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/28/isaaclab_il_mesh_28/gomp_isaaclab_il_mesh_28.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/30/isaaclab_il_mesh_30/gomp_isaaclab_il_mesh_30.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/31/isaaclab_il_mesh_31/gomp_isaaclab_il_mesh_31.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/34/isaaclab_il_mesh_34/gomp_isaaclab_il_mesh_34.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/35/isaaclab_il_mesh_35/gomp_isaaclab_il_mesh_35.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/42/isaaclab_il_mesh_42/gomp_isaaclab_il_mesh_42.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/49/isaaclab_il_mesh_49/isaaclab_il_mesh_49_test.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/55/isaaclab_il_mesh_55/gomp_isaaclab_il_mesh_55.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/56/isaaclab_il_mesh_56/gomp_isaaclab_il_mesh_56.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/60/isaaclab_il_mesh_60/gomp_isaaclab_il_mesh_60.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/62/isaaclab_il_mesh_62/gomp_isaaclab_il_mesh_62.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/64/isaaclab_il_mesh_64/gomp_isaaclab_il_mesh_64.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/65/isaaclab_il_mesh_65/gomp_isaaclab_il_mesh_65.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/68/isaaclab_il_mesh_68/gomp_isaaclab_il_mesh_68.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/69/isaaclab_il_mesh_69/gomp_isaaclab_il_mesh_69.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/5/isaaclab_il_mesh_5/gomp_isaaclab_il_mesh_5.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/15/isaaclab_il_mesh_15/gomp_isaaclab_il_mesh_15.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/82/isaaclab_il_mesh_82/gomp_isaaclab_il_mesh_82.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/20/isaaclab_il_mesh_20/gomp_isaaclab_il_mesh_20.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/22/isaaclab_il_mesh_22/gomp_isaaclab_il_mesh_22.usd
+Load usd:  /home/shubao/OM/Mesh/isaaclab_il/23/isaaclab_il_mesh_23/gomp_isaaclab_il_mesh_23.usd
+[ENV_ONLY] Creating task=Isaac-Franka-GOMP-Tea num_envs=128 device=cuda:0 action_mode=jsrl_guide
+[INFO] IsaacLab logging to file: /home/shubao/isaaclab510/IsaacLab/test_GOMP/beifen/GOMP_Robotiq/.runtime_cache/tmp/20260827_112011_428155/isaaclab_2026-08-27_11-20-19.log
+[33m11:20:19 [simulation_context.py] WARNING: The `enable_external_forces_every_iteration` parameter in the PhysxCfg is set to False. If you are experiencing noisy velocities, consider enabling this flag. You may need to slightly increase the number of velocity iterations (setting it to 1 or 2 rather than 0), together with this flag, to improve the accuracy of velocity updates.[0m
+Loading user config located at: '/home/shubao/isaacsim510/isaac-sim-standalone-5.1.0-linux-x86_64/kit/data/Kit/Isaac-Sim/5.1/user.config.json'
+[Info] [carb] Logging to file: /home/shubao/isaacsim510/isaac-sim-standalone-5.1.0-linux-x86_64/kit/logs/Kit/Isaac-Sim/5.1/kit_20260827_112011.log
+2026-08-27T03:20:12Z [276ms] [Warning] [omni.usd_config.extension] Enable omni.materialx.libs extension to use MaterialX
+2026-08-27T03:20:12Z [790ms] [Warning] [carb] Acquiring non optional plugin interface which is not listed as dependency: [omni::physx::IPhysxBenchmarks v1.0] (plugin: <default plugin>), by client: omni.physics.physx.plugin. Add it to CARB_PLUGIN_IMPL_DEPS() macro of a client.
+2026-08-27T03:20:12Z [798ms] [Warning] [omni.isaac.dynamic_control] omni.isaac.dynamic_control is deprecated as of Isaac Sim 4.5. No action is needed from end-users.
+
+|---------------------------------------------------------------------------------------------|
+| Driver Version: 570.211.01    | Graphics API: Vulkan
+|=============================================================================================|
+| GPU | Name                             | Active | LDA | GPU Memory | Vendor-ID | LUID       |
+|     |                                  |        |     |            | Device-ID | UUID       |
+|     |                                  |        |     |            | Bus-ID    |            |
+|---------------------------------------------------------------------------------------------|
+| 0   | NVIDIA GeForce RTX 3070 Ti       | Yes: 0 |     | 8438    MB | 10de      | 0          |
+|     |                                  |        |     |            | 2482      | 5713ffd4.. |
+|     |                                  |        |     |            | 1         |            |
+|---------------------------------------------------------------------------------------------|
+| 1   | NVIDIA GeForce RTX 3070 Ti       | Yes: 1 |     | 8438    MB | 10de      | 0          |
+|     |                                  |        |     |            | 2482      | 092c2cd5.. |
+|     |                                  |        |     |            | 5         |            |
+|=============================================================================================|
+| OS: 22.04.5 LTS (Jammy Jellyfish) ubuntu, Version: 22.04.5, Kernel: 6.8.0-138-generic
+| XServer Vendor: The X.Org Foundation, XServer Version: 12101004 (1.21.1.4)
+| Processor: 12th Gen Intel(R) Core(TM) i7-12700KF
+| Cores: 12 | Logical Cores: 20
+|---------------------------------------------------------------------------------------------|
+| Total Memory (MB): 31933 | Free Memory: 23037
+| Total Page/Swap (MB): 2047 | Free Page/Swap: 2047
+|---------------------------------------------------------------------------------------------|
+2026-08-27T03:20:17Z [5,487ms] [Warning] [gpu.foundation.plugin] CPU performance profile is set to powersave. This profile sets the CPU to the lowest frequency reducing performance.
+2026-08-27T03:20:17Z [5,507ms] [Warning] [gpu.foundation.plugin] Device 0 PCIe link current generation 4 anddevice 1 PCIe link current generation 3 don't match.
+2026-08-27T03:20:17Z [5,507ms] [Warning] [gpu.foundation.plugin] Device 0 PCIe link current width 16 anddevice 1 PCIe link current width 4 don't match.
+2026-08-27T03:20:17Z [5,507ms] [Warning] [gpu.foundation.plugin] PCIe link width current (4) and maximum (16) for device 1 don't match.
+2026-08-27T03:20:19Z [7,975ms] [Warning] [isaacsim.core.simulation_manager.impl.simulation_manager] CCD is not supported on GPU, ignoring request to enable it
+2026-08-27T03:20:19Z [8,119ms] [Warning] [omni.usd] Warning: in _ReportErrors at line 3172 of /builds/omniverse/usd-ci/USD/pxr/usd/usd/stage.cpp -- Could not load sublayer @/home/shubao/share/Franka/base/Franka/gomp_franka/SubUSDs/textures/UnitsAdjust-2c858e6a9ef2ce37f63d9bc6fb47e060.metricsAssembler@ of layer @/home/shubao/isaaclab510/IsaacLab/test_GOMP/beifen/GOMP_Robotiq/assets/franka_base/gomp_franka_robotiq_8axis_deletemimic.usd@; skipping. (recomposing stage on stage @anon:0xa584580:World0.usd@ <0xa589520>)
+
+[INFO]: Base environment:
+	Environment device    : cuda:0
+	Environment seed      : 123
+	Physics step-size     : 0.0125
+	Rendering step-size   : 0.1
+	Environment step-size : 0.1
+[33m11:21:14 [prims.py] WARNING: Could not perform 'modify_rigid_body_properties' on any prims under: '/World/envs/env_0/Table'. This might be because of the following reasons:
+	(1) The desired attribute does not exist on any of the prims.
+	(2) The desired attribute exists on an instanced prim.
+		Discovered list of instanced prim paths: [][0m
+[INFO]: Time taken for scene creation : 56.580538 seconds
+[INFO]: Scene manager:  <class InteractiveScene>
+	Number of environments: 128
+	Environment spacing   : 2.5
+	Source prim name      : /World/envs/env_0
+	Global prim paths     : []
+	Replicate physics     : False
+[INFO]: Starting the simulation. This may take a few seconds. Please wait...
+[INFO]: Time taken for simulation start : 1.715834 seconds
+[INFO] Command Manager:  <CommandManager> contains 0 active terms.
++------------------------+
+|  Active Command Terms  |
++--------+-------+-------+
+| Index  | Name  |  Type |
++--------+-------+-------+
++--------+-------+-------+
+
+[INFO] Event Manager:  <EventManager> contains 1 active terms.
++---------------------------------------+
+|  Active Event Terms in Mode: 'reset'  |
++--------+------------------------------+
+| Index  | Name                         |
++--------+------------------------------+
+|   0    | reset_robot                  |
+|   1    | reset_robot_2                |
+|   2    | reset_object_init_pose       |
+|   3    | reset_object_target_state    |
+|   4    | reset_friction               |
++--------+------------------------------+
+
+[INFO] Recorder Manager:  <RecorderManager> contains 0 active terms.
++---------------------+
+| Active Recorder Terms |
++-----------+---------+
+|   Index   | Name    |
++-----------+---------+
++-----------+---------+
+
+[INFO] Action Manager:  <ActionManager> contains 2 active terms.
++-------------------------------------+
+|   Active Action Terms (shape: 12)   |
++--------+---------------+------------+
+| Index  | Name          |  Dimension |
++--------+---------------+------------+
+|   0    | arm_action    |          6 |
+|   1    | arm_action_2  |          6 |
++--------+---------------+------------+
+
+[INFO] Observation Manager: <ObservationManager> contains 2 groups.
++-------------------------------------------------+
+| Active Observation Terms in Group: 'robot_state' |
++-----------+------------------------+------------+
+|   Index   | Name                   |   Shape    |
++-----------+------------------------+------------+
+|     0     | joint_state            |   (7, 2)   |
+|     1     | ee_state               |    (9,)    |
+|     2     | last_action            |    (6,)    |
+|     3     | joint_state_2          |   (7, 2)   |
+|     4     | ee_state_2             |    (9,)    |
+|     5     | last_action_2          |    (6,)    |
++-----------+------------------------+------------+
++----------------------------------------------------+
+| Active Observation Terms in Group: 'object_state'  |
++---------+----------------------------+-------------+
+|  Index  | Name                       |    Shape    |
++---------+----------------------------+-------------+
+|    0    | object_state               |    (13,)    |
+|    1    | object_pcd                 |   (512, 3)  |
+|    2    | object_init_position       |     (2,)    |
++---------+----------------------------+-------------+
+
+[INFO] Termination Manager:  <TerminationManager> contains 3 active terms.
++-----------------------------------------+
+|         Active Termination Terms        |
++-------+----------------------+----------+
+| Index | Name                 | Time Out |
++-------+----------------------+----------+
+|   0   | time_out             |   True   |
+|   1   | object_dropping      |  False   |
+|   2   | object_manip_success |  False   |
++-------+----------------------+----------+
+
+[INFO] Reward Manager:  <RewardManager> contains 4 active terms.
++------------------------------------+
+|        Active Reward Terms         |
++-------+------------------+---------+
+| Index | Name             |  Weight |
++-------+------------------+---------+
+|   0   | reaching_object  |     0.2 |
+|   1   | manip_object     |     1.0 |
+|   2   | energy_penalty   | -0.0001 |
+|   3   | energy_penalty_2 | -0.0001 |
++-------+------------------+---------+
+
+[INFO] Curriculum Manager:  <CurriculumManager> contains 1 active terms.
++-------------------------+
+| Active Curriculum Terms |
++---------+---------------+
+|  Index  | Name          |
++---------+---------------+
+|    0    | stable_vel    |
++---------+---------------+
+
+[INFO]: Completed setting up the environment...
+[INFO] Loaded configured target orientations from /home/shubao/isaaclab510/IsaacLab/test_GOMP/beifen/GOMP_Robotiq/GOMP/data/GOMP_USD/target_poses.example.json
+[INFO] Configured target orientations are active; skipping grasp cache loading and generation.
+[JSRL_GUIDE] Config: BimanualJSRLGuideCfg(approach_offset=0.05, contact_offset=0.035, surface_band=0.006, approach_max_step=0.01, contact_max_step=0.0025, approach_switch_distance=0.08, contact_exit_distance=0.1, precontact_distance=0.02, precontact_confirm_steps=3, object_motion_limit=0.015, contact_enter_threshold=0.018, position_gain=1.0, orientation_gain=0.5, orientation_max_step=0.035, target_quat_1_wxyz=None, target_quat_2_wxyz=None, workspace_min=(-0.7, -0.1, 0.02), workspace_max=(0.8, 1.1, 1.2))
+[JSRL_GUIDE] No target quaternion configured; zero orientation increments hold the current GUI-calibration poses. initial_ee_quat_wxyz=([0.1472439169883728, 0.7859677076339722, 0.6002303957939148, -0.01724851131439209], [0.008603215217590332, 0.9216108918190002, 0.02046257257461548, 0.38747984170913696])
+[ENV_ONLY] Articulations: ('robot', 'robot_2')
+[ENV_ONLY] Sensors: ('ee_frame', 'ee_frame_2')
+[ENV_ONLY] Action layout: arm_action=action[:, 0:6], arm_action_2=action[:, 6:12]
+[ENV_ONLY] Robot observations: joint_state=(128, 7, 2) ee_state=(128, 9) last_action=(128, 6) joint_state_2=(128, 7, 2) ee_state_2=(128, 9) last_action_2=(128, 6)
+[ENV_ONLY] Ready: action_shape=(128, 12); GPU used=2.82/7.67 GiB free=4.85 GiB; PyTorch allocated=0.14 GiB reserved=0.18 GiB peak=0.15 GiB
+[ENV_ONLY] No Actor, Critic, PPO, optimizer, or checkpoint is loaded.
+[ENV_ONLY] step=400 env_steps/s=10.75 transitions/s=1377; robot_joint_delta=0.50722 robot_2_joint_delta=0.63872; last_action_max_error=(0.0e+00,0.0e+00); pcd_contact=d=(0.2116,0.1500) candidate=(0.00,0.00) stable=(0.00,0.00) count_max=(0,0) both=0.00 single=0.00 object_reward=(-0.0011,-0.0011); jsrl_guide=batch=128 arrived_rate=0.000 precontact_rate=(0.016,0.000) failed_rate=0.000 safe_stop_rate=0.008 target_invalid_rate=(0.008,0.008) invalid_action_rate=(0.000,0.000) arrival_step_p50=NA arrival_step_p90=NA arrival_samples=0; phase=(approach,approach) target_d=(0.1832,0.1073) contact=(0,0) precontact=(0,0) precontact_count=0 arrived=0 arrival_step=-1 failed=0 action_norm=(0.167,0.167) safe_stop=(0,0) target_valid=(1,1) invalid_action=(0,0) target_1=(0.4580,0.1853,0.1760) target_2=(0.4580,0.4936,0.1760) ee_1=(0.4891,0.0642,0.3099) ee_2=(0.4647,0.5928,0.2163) object_motion_max=0.0003m; GPU used=2.94/7.67 GiB free=4.72 GiB; PyTorch allocated=0.14 GiB reserved=0.18 GiB peak=0.15 GiB
+[ENV_ONLY] step=800 env_steps/s=10.44 transitions/s=1336; robot_joint_delta=0.69454 robot_2_joint_delta=0.74796; last_action_max_error=(0.0e+00,0.0e+00); pcd_contact=d=(0.0838,0.0562) candidate=(0.00,0.02) stable=(0.00,0.02) count_max=(0,0) both=0.00 single=0.02 object_reward=(-0.0011,-0.0011); jsrl_guide=batch=128 arrived_rate=0.469 precontact_rate=(0.484,0.938) failed_rate=0.016 safe_stop_rate=0.016 target_invalid_rate=(0.000,0.000) invalid_action_rate=(0.000,0.000) arrival_step_p50=180.0 arrival_step_p90=196.0 arrival_samples=60; phase=(hold,hold) target_d=(0.0178,0.0134) contact=(0,0) precontact=(1,1) precontact_count=3 arrived=1 arrival_step=171 failed=0 action_norm=(0.000,0.000) safe_stop=(0,0) target_valid=(1,1) invalid_action=(0,0) target_1=(0.6018,0.2979,0.1760) target_2=(0.6018,0.5533,0.1760) ee_1=(0.5951,0.2852,0.1865) ee_2=(0.5984,0.5653,0.1808) object_motion_max=0.0006m; GPU used=2.94/7.67 GiB free=4.72 GiB; PyTorch allocated=0.14 GiB reserved=0.18 GiB peak=0.15 GiB
+[ENV_ONLY] step=1200 env_steps/s=9.93 transitions/s=1270; robot_joint_delta=0.35624 robot_2_joint_delta=0.00000; last_action_check=skipped(all_envs_reset); pcd_contact=d=(inf,inf) candidate=(0.00,0.00) stable=(0.00,0.00) count_max=(0,0) both=0.00 single=0.00 object_reward=(0.0000,0.0000); jsrl_guide=batch=128 arrived_rate=0.773 precontact_rate=(0.812,0.914) failed_rate=0.047 safe_stop_rate=0.047 target_invalid_rate=(0.000,0.000) invalid_action_rate=(0.000,0.000) arrival_step_p50=194.0 arrival_step_p90=227.8 arrival_samples=99; phase=(contact,contact) target_d=(0.0691,0.0000) contact=(0,0) precontact=(0,1) precontact_count=0 arrived=0 arrival_step=-1 failed=0 action_norm=(0.042,0.000) safe_stop=(0,0) target_valid=(1,1) invalid_action=(0,0) target_1=(0.6635,0.4045,0.1760) target_2=(0.6635,0.6444,0.1760) ee_1=(0.6079,0.3644,0.1678) ee_2=(0.6635,0.6444,0.1760) object_motion_max=0.0006m; GPU used=2.94/7.67 GiB free=4.72 GiB; PyTorch allocated=0.14 GiB reserved=0.18 GiB peak=0.15 GiB
+[ENV_ONLY] step=1600 env_steps/s=11.28 transitions/s=1444; robot_joint_delta=0.52633 robot_2_joint_delta=0.62883; last_action_max_error=(0.0e+00,0.0e+00); pcd_contact=d=(0.2261,0.1460) candidate=(0.00,0.00) stable=(0.00,0.00) count_max=(0,0) both=0.00 single=0.00 object_reward=(-0.0011,-0.0011); jsrl_guide=batch=128 arrived_rate=0.000 precontact_rate=(0.000,0.000) failed_rate=0.008 safe_stop_rate=0.008 target_invalid_rate=(0.000,0.000) invalid_action_rate=(0.000,0.000) arrival_step_p50=NA arrival_step_p90=NA arrival_samples=0; phase=(contact,approach) target_d=(0.0471,0.0928) contact=(0,0) precontact=(0,0) precontact_count=0 arrived=0 arrival_step=-1 failed=0 action_norm=(0.042,0.167) safe_stop=(0,0) target_valid=(1,1) invalid_action=(0,0) target_1=(0.5685,0.2181,0.1760) target_2=(0.5685,0.5123,0.1760) ee_1=(0.5288,0.2036,0.1970) ee_2=(0.5525,0.5964,0.2118) object_motion_max=0.0006m; GPU used=2.94/7.67 GiB free=4.72 GiB; PyTorch allocated=0.14 GiB reserved=0.18 GiB peak=0.15 GiB
+[ENV_ONLY] step=2000 env_steps/s=10.69 transitions/s=1368; robot_joint_delta=0.68202 robot_2_joint_delta=0.74214; last_action_max_error=(0.0e+00,0.0e+00); pcd_contact=d=(0.0818,0.0582) candidate=(0.00,0.00) stable=(0.00,0.00) count_max=(0,0) both=0.00 single=0.00 object_reward=(-0.0011,-0.0011); jsrl_guide=batch=128 arrived_rate=0.445 precontact_rate=(0.477,0.953) failed_rate=0.016 safe_stop_rate=0.016 target_invalid_rate=(0.000,0.000) invalid_action_rate=(0.000,0.000) arrival_step_p50=180.0 arrival_step_p90=193.0 arrival_samples=57; phase=(contact,contact) target_d=(0.0440,0.0000) contact=(0,0) precontact=(0,1) precontact_count=0 arrived=0 arrival_step=-1 failed=0 action_norm=(0.042,0.000) safe_stop=(0,0) target_valid=(1,1) invalid_action=(0,0) target_1=(0.7036,0.3906,0.1760) target_2=(0.7036,0.6498,0.1760) ee_1=(0.6664,0.3672,0.1746) ee_2=(0.7036,0.6498,0.1760) object_motion_max=0.0006m; GPU used=2.94/7.67 GiB free=4.72 GiB; PyTorch allocated=0.14 GiB reserved=0.18 GiB peak=0.15 GiB
+[ENV_ONLY] step=2400 env_steps/s=9.87 transitions/s=1263; robot_joint_delta=0.36157 robot_2_joint_delta=0.00000; last_action_check=skipped(all_envs_reset); pcd_contact=d=(inf,inf) candidate=(0.00,0.00) stable=(0.00,0.00) count_max=(0,0) both=0.00 single=0.00 object_reward=(0.0000,0.0000); jsrl_guide=batch=128 arrived_rate=0.797 precontact_rate=(0.836,0.914) failed_rate=0.047 safe_stop_rate=0.055 target_invalid_rate=(0.008,0.008) invalid_action_rate=(0.000,0.000) arrival_step_p50=192.0 arrival_step_p90=227.0 arrival_samples=102; phase=(hold,hold) target_d=(0.0031,0.0173) contact=(0,0) precontact=(1,1) precontact_count=3 arrived=1 arrival_step=176 failed=0 action_norm=(0.000,0.000) safe_stop=(0,0) target_valid=(1,1) invalid_action=(0,0) target_1=(0.3357,0.2737,0.1760) target_2=(0.3357,0.5282,0.1760) ee_1=(0.3376,0.2713,0.1760) ee_2=(0.3402,0.5438,0.1821) object_motion_max=0.0007m; GPU used=2.94/7.67 GiB free=4.72 GiB; PyTorch allocated=0.14 GiB reserved=0.18 GiB peak=0.15 GiB
+[ENV_ONLY] step=2800 env_steps/s=11.13 transitions/s=1425; robot_joint_delta=0.51870 robot_2_joint_delta=0.64095; last_action_max_error=(0.0e+00,0.0e+00); pcd_contact=d=(0.2242,0.1447) candidate=(0.00,0.00) stable=(0.00,0.00) count_max=(0,0) both=0.00 single=0.00 object_reward=(-0.0011,-0.0011); jsrl_guide=batch=128 arrived_rate=0.000 precontact_rate=(0.000,0.000) failed_rate=0.000 safe_stop_rate=0.000 target_invalid_rate=(0.000,0.000) invalid_action_rate=(0.000,0.000) arrival_step_p50=NA arrival_step_p90=NA arrival_samples=0; phase=(contact,contact) target_d=(0.0383,0.0615) contact=(0,0) precontact=(0,0) precontact_count=0 arrived=0 arrival_step=-1 failed=0 action_norm=(0.042,0.042) safe_stop=(0,0) target_valid=(1,1) invalid_action=(0,0) target_1=(0.3833,0.3857,0.1760) target_2=(0.3833,0.6653,0.1760) ee_1=(0.3520,0.3637,0.1780) ee_2=(0.3990,0.7175,0.2043) object_motion_max=0.0006m; GPU used=2.94/7.67 GiB free=4.72 GiB; PyTorch allocated=0.14 GiB reserved=0.18 GiB peak=0.15 GiB
+[ENV_ONLY] step=3200 env_steps/s=10.59 transitions/s=1356; robot_joint_delta=0.67574 robot_2_joint_delta=0.74162; last_action_max_error=(0.0e+00,0.0e+00); pcd_contact=d=(0.0771,0.0587) candidate=(0.00,0.01) stable=(0.00,0.01) count_max=(0,0) both=0.00 single=0.01 object_reward=(-0.0011,-0.0011); jsrl_guide=batch=128 arrived_rate=0.469 precontact_rate=(0.523,0.945) failed_rate=0.016 safe_stop_rate=0.016 target_invalid_rate=(0.000,0.000) invalid_action_rate=(0.000,0.000) arrival_step_p50=184.5 arrival_step_p90=197.0 arrival_samples=60; phase=(hold,hold) target_d=(0.0174,0.0025) contact=(0,0) precontact=(1,1) precontact_count=3 arrived=1 arrival_step=190 failed=0 action_norm=(0.000,0.000) safe_stop=(0,0) target_valid=(1,1) invalid_action=(0,0) target_1=(0.6750,0.2615,0.1760) target_2=(0.6750,0.5404,0.1760) ee_1=(0.6707,0.2508,0.1891) ee_2=(0.6739,0.5426,0.1768) object_motion_max=0.0006m; GPU used=2.94/7.67 GiB free=4.72 GiB; PyTorch allocated=0.14 GiB reserved=0.18 GiB peak=0.15 GiB
+[ENV_ONLY] step=3600 env_steps/s=9.95 transitions/s=1273; robot_joint_delta=0.35806 robot_2_joint_delta=0.00000; last_action_check=skipped(all_envs_reset); pcd_contact=d=(inf,inf) candidate=(0.00,0.00) stable=(0.00,0.00) count_max=(0,0) both=0.00 single=0.00 object_reward=(0.0000,0.0000); jsrl_guide=batch=128 arrived_rate=0.797 precontact_rate=(0.773,0.930) failed_rate=0.031 safe_stop_rate=0.031 target_invalid_rate=(0.000,0.000) invalid_action_rate=(0.000,0.000) arrival_step_p50=190.5 arrival_step_p90=247.7 arrival_samples=102; phase=(hold,hold) target_d=(0.0170,0.0000) contact=(0,0) precontact=(1,1) precontact_count=3 arrived=1 arrival_step=245 failed=0 action_norm=(0.000,0.000) safe_stop=(0,0) target_valid=(1,1) invalid_action=(0,0) target_1=(0.3982,0.4727,0.1760) target_2=(0.3982,0.7491,0.1760) ee_1=(0.4011,0.4596,0.1865) ee_2=(0.3982,0.7491,0.1760) object_motion_max=0.0007m; GPU used=2.94/7.67 GiB free=4.72 GiB; PyTorch allocated=0.14 GiB reserved=0.18 GiB peak=0.15 GiB
+[ENV_ONLY] step=4000 env_steps/s=11.52 transitions/s=1475; robot_joint_delta=0.51167 robot_2_joint_delta=0.62333; last_action_max_error=(0.0e+00,0.0e+00); pcd_contact=d=(0.2226,0.1432) candidate=(0.00,0.00) stable=(0.00,0.00) count_max=(0,0) both=0.00 single=0.00 object_reward=(-0.0011,-0.0011); jsrl_guide=batch=128 arrived_rate=0.000 precontact_rate=(0.000,0.000) failed_rate=0.008 safe_stop_rate=0.008 target_invalid_rate=(0.000,0.000) invalid_action_rate=(0.000,0.000) arrival_step_p50=NA arrival_step_p90=NA arrival_samples=0; phase=(approach,contact) target_d=(0.2888,0.0761) contact=(0,0) precontact=(0,0) precontact_count=0 arrived=0 arrival_step=-1 failed=0 action_norm=(0.167,0.042) safe_stop=(0,0) target_valid=(1,1) invalid_action=(0,0) target_1=(0.7903,0.4194,0.1760) target_2=(0.7903,0.7095,0.1760) ee_1=(0.6615,0.2291,0.3508) ee_2=(0.7406,0.7591,0.2052) object_motion_max=0.0006m; GPU used=2.94/7.67 GiB free=4.72 GiB; PyTorch allocated=0.14 GiB reserved=0.18 GiB peak=0.15 GiB
+[ENV_ONLY] step=4400 env_steps/s=10.61 transitions/s=1358; robot_joint_delta=0.70796 robot_2_joint_delta=0.77513; last_action_max_error=(0.0e+00,0.0e+00); pcd_contact=d=(0.0817,0.0557) candidate=(0.00,0.01) stable=(0.00,0.01) count_max=(0,0) both=0.00 single=0.01 object_reward=(-0.0011,-0.0011); jsrl_guide=batch=128 arrived_rate=0.438 precontact_rate=(0.477,0.938) failed_rate=0.023 safe_stop_rate=0.023 target_invalid_rate=(0.000,0.000) invalid_action_rate=(0.000,0.000) arrival_step_p50=185.0 arrival_step_p90=196.5 arrival_samples=56; phase=(hold,hold) target_d=(0.0173,0.0000) contact=(0,0) precontact=(1,1) precontact_count=3 arrived=1 arrival_step=182 failed=0 action_norm=(0.000,0.000) safe_stop=(0,0) target_valid=(1,1) invalid_action=(0,0) target_1=(0.5353,0.3965,0.1760) target_2=(0.5353,0.6744,0.1760) ee_1=(0.5365,0.3815,0.1846) ee_2=(0.5353,0.6744,0.1760) object_motion_max=0.0005m; GPU used=2.94/7.67 GiB free=4.72 GiB; PyTorch allocated=0.14 GiB reserved=0.18 GiB peak=0.15 GiB
+[ENV_ONLY] step=4800 env_steps/s=9.83 transitions/s=1258; robot_joint_delta=0.33958 robot_2_joint_delta=0.00069; last_action_max_error=(0.0e+00,0.0e+00); pcd_contact=d=(inf,inf) candidate=(0.00,0.00) stable=(0.00,0.00) count_max=(0,0) both=0.00 single=0.00 object_reward=(-0.0000,-0.0000); jsrl_guide=batch=128 arrived_rate=0.812 precontact_rate=(0.805,0.906) failed_rate=0.047 safe_stop_rate=0.047 target_invalid_rate=(0.000,0.000) invalid_action_rate=(0.000,0.000) arrival_step_p50=187.0 arrival_step_p90=238.1 arrival_samples=104; phase=(hold,hold) target_d=(0.0180,0.0002) contact=(0,0) precontact=(1,1) precontact_count=3 arrived=1 arrival_step=202 failed=0 action_norm=(0.000,0.000) safe_stop=(0,0) target_valid=(1,1) invalid_action=(0,0) target_1=(0.3588,0.2694,0.1760) target_2=(0.3588,0.4815,0.1760) ee_1=(0.3625,0.2598,0.1907) ee_2=(0.3588,0.4817,0.1761) object_motion_max=0.0005m; GPU used=2.94/7.67 GiB free=4.72 GiB; PyTorch allocated=0.14 GiB reserved=0.18 GiB peak=0.15 GiB

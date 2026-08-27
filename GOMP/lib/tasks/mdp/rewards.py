@@ -25,6 +25,135 @@ def exp_potential(err: torch.Tensor, k_1: float, k_2: float, gamma: float):
     return k_1 * torch.pow(gamma, k_2 * err)
 
 
+def _update_hysteretic_contact_state(
+    distance: torch.Tensor,
+    stable_contact: torch.Tensor,
+    transition_count: torch.Tensor,
+    enter_threshold: float,
+    exit_threshold: float,
+    confirm_steps: int,
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    """Update one arm's contact state using hysteresis and temporal confirmation."""
+    if enter_threshold <= 0.0:
+        raise ValueError(f"enter_threshold must be positive, got {enter_threshold}")
+    if exit_threshold <= enter_threshold:
+        raise ValueError(
+            f"exit_threshold ({exit_threshold}) must be greater than enter_threshold ({enter_threshold})"
+        )
+    if confirm_steps < 1:
+        raise ValueError(f"confirm_steps must be at least one, got {confirm_steps}")
+
+    # A stable contact persists through the hysteresis band.  A non-contact
+    # enters only at the tighter threshold; a contact exits only at the looser
+    # threshold.
+    candidate_contact = torch.where(
+        stable_contact,
+        distance < exit_threshold,
+        distance <= enter_threshold,
+    )
+    is_transitioning = candidate_contact != stable_contact
+    next_count = torch.where(
+        is_transitioning,
+        transition_count + 1,
+        torch.zeros_like(transition_count),
+    )
+    is_confirmed = is_transitioning & (next_count >= confirm_steps)
+    next_contact = torch.where(is_confirmed, candidate_contact, stable_contact)
+    next_count = torch.where(is_confirmed, torch.zeros_like(next_count), next_count)
+    return next_contact, next_count, candidate_contact
+
+
+def _gate_bimanual_object_reward(
+    raw_object_reward: torch.Tensor,
+    both_contact: torch.Tensor,
+    single_contact: torch.Tensor,
+    lambda_single: float,
+    lambda_progress: float,
+) -> torch.Tensor:
+    """Gate positive object progress by the filtered bimanual contact state."""
+    if lambda_single < 0.0:
+        raise ValueError(f"lambda_single must be non-negative, got {lambda_single}")
+    if lambda_progress < 0.0:
+        raise ValueError(f"lambda_progress must be non-negative, got {lambda_progress}")
+
+    single_arm_positive_reward = -float(lambda_single) - float(lambda_progress) * torch.clamp_min(
+        raw_object_reward, 0.0
+    )
+    # Negative raw rewards remain informative irrespective of contact state.
+    # Positive progress is kept under dual contact, converted to a penalty
+    # under exactly-one-arm contact, and zeroed under no contact.
+    return torch.where(
+        raw_object_reward <= 0.0,
+        raw_object_reward,
+        torch.where(
+            both_contact,
+            raw_object_reward,
+            torch.where(single_contact, single_arm_positive_reward, torch.zeros_like(raw_object_reward)),
+        ),
+    )
+
+
+def _bimanual_point_cloud_contacts(
+    env: GOMPRLEnv,
+    object_asset: RigidObject,
+    ee_frame_cfg: SceneEntityCfg,
+    ee_frame_cfg_2: SceneEntityCfg,
+    contact_enter_threshold: float,
+    contact_exit_threshold: float,
+    contact_confirm_steps: int,
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """Compute point-cloud distances and update the two filtered contact states."""
+    ee_frame: FrameTransformer = env.scene[ee_frame_cfg.name]
+    ee_frame_2: FrameTransformer = env.scene[ee_frame_cfg_2.name]
+    ee_pos_1 = ee_frame.data.target_pos_w[..., 0, :] - env.scene.env_origins
+    ee_pos_2 = ee_frame_2.data.target_pos_w[..., 0, :] - env.scene.env_origins
+
+    object_pos = object_asset.data.root_pos_w - env.scene.env_origins
+    object_quat = object_asset.data.root_quat_w
+    object_pcd_local = env.obj_pcd_from_mesh
+    object_pcd = math_utils.quat_apply(
+        object_quat.unsqueeze(1).repeat(1, object_pcd_local.shape[1], 1),
+        object_pcd_local,
+    ) + object_pos.unsqueeze(1)
+
+    # Minimize squared distances first and take only two square roots per env.
+    distance_1 = torch.sqrt(
+        torch.sum(torch.square(object_pcd - ee_pos_1.unsqueeze(1)), dim=-1).amin(dim=1)
+    )
+    distance_2 = torch.sqrt(
+        torch.sum(torch.square(object_pcd - ee_pos_2.unsqueeze(1)), dim=-1).amin(dim=1)
+    )
+
+    contact_1, count_1, candidate_1 = _update_hysteretic_contact_state(
+        distance_1,
+        env.contact_1,
+        env.contact_transition_count_1,
+        contact_enter_threshold,
+        contact_exit_threshold,
+        contact_confirm_steps,
+    )
+    contact_2, count_2, candidate_2 = _update_hysteretic_contact_state(
+        distance_2,
+        env.contact_2,
+        env.contact_transition_count_2,
+        contact_enter_threshold,
+        contact_exit_threshold,
+        contact_confirm_steps,
+    )
+
+    env.contact_1.copy_(contact_1)
+    env.contact_2.copy_(contact_2)
+    env.contact_candidate_1.copy_(candidate_1)
+    env.contact_candidate_2.copy_(candidate_2)
+    env.contact_transition_count_1.copy_(count_1)
+    env.contact_transition_count_2.copy_(count_2)
+    env.ee_object_pcd_distance_1.copy_(distance_1)
+    env.ee_object_pcd_distance_2.copy_(distance_2)
+    env.both_contact.copy_(contact_1 & contact_2)
+    env.single_contact.copy_(contact_1 ^ contact_2)
+    return env.both_contact, env.single_contact
+
+
 def reach_object_potential(
     env: GOMPRLEnv,
     object_cfg: SceneEntityCfg = SceneEntityCfg("object"),
@@ -155,6 +284,8 @@ def bimanual_reach_object_potential(
 def manip_object_auto_softsticky(
         env: GOMPRLEnv,
         object_cfg: SceneEntityCfg = SceneEntityCfg("object"),
+        ee_frame_cfg: SceneEntityCfg = SceneEntityCfg("ee_frame"),
+        ee_frame_cfg_2: SceneEntityCfg = SceneEntityCfg("ee_frame_2"),
         planar=True,
         ignore_position: bool = False,
         use_potential: bool = True,
@@ -178,7 +309,21 @@ def manip_object_auto_softsticky(
         use_soft_set_goal: bool = False,
         setgoal_tau: float = 0.02,  # temperature for log-sum-exp
         anchor_coef: float = 0.5,  # weight for sticky anchor distance; set 0 to disable
+        require_bimanual_contact: bool = False,
+        contact_enter_threshold: float = 0.018,
+        contact_exit_threshold: float = 0.023,
+        contact_confirm_steps: int = 2,
+        lambda_single: float = 0.02,
+        lambda_progress: float = 1.0,
 ):
+    """Compute object progress and optionally apply bimanual point-cloud gating.
+
+    The reaching reward is separate and is not affected here.  When gating is
+    enabled, non-positive raw reward remains unchanged. Positive raw reward is
+    kept under dual contact, converted to a penalty under exactly one contact,
+    and zeroed under no contact. Contact states are temporally filtered before
+    this branch.
+    """
     object_asset: RigidObject = env.scene[object_cfg.name]
     object_pos = object_asset.data.root_pos_w - env.scene.env_origins  # (num_envs, 3)
     object_quat = object_asset.data.root_quat_w  # (num_envs, 4)
@@ -330,6 +475,39 @@ def manip_object_auto_softsticky(
         dist_gate_exp = torch.exp(-torch.clamp(dist_active - dist_gate, min=0.0) / (dist_gate + 1e-6))
 
         rwd_kpts = rwd_kpts + vel_bonus_coef * dist_gate_exp * vel_gate
+
+    if require_bimanual_contact:
+        both_contact, single_contact = _bimanual_point_cloud_contacts(
+            env,
+            object_asset,
+            ee_frame_cfg,
+            ee_frame_cfg_2,
+            contact_enter_threshold,
+            contact_exit_threshold,
+            contact_confirm_steps,
+        )
+        raw_object_reward = rwd_kpts
+        gated_object_reward = _gate_bimanual_object_reward(
+            raw_object_reward,
+            both_contact,
+            single_contact,
+            lambda_single,
+            lambda_progress,
+        )
+
+        # Current-step diagnostics and per-episode accumulators. RewardManager
+        # integrates reward terms by step_dt, so use the same convention here.
+        env.object_reward_raw.copy_(raw_object_reward.detach())
+        env.object_reward_gated.copy_(gated_object_reward.detach())
+        env.contact_1_step_sum += env.contact_1.to(env.contact_1_step_sum.dtype)
+        env.contact_2_step_sum += env.contact_2.to(env.contact_2_step_sum.dtype)
+        env.both_contact_step_sum += both_contact.to(env.both_contact_step_sum.dtype)
+        env.single_contact_step_sum += single_contact.to(env.single_contact_step_sum.dtype)
+        env.ee_pcd_distance_1_step_sum += env.ee_object_pcd_distance_1
+        env.ee_pcd_distance_2_step_sum += env.ee_object_pcd_distance_2
+        env.object_reward_raw_episode_sum += raw_object_reward.detach() * env.step_dt
+        env.object_reward_gated_episode_sum += gated_object_reward.detach() * env.step_dt
+        rwd_kpts = gated_object_reward
 
     return rwd_kpts
 
