@@ -187,10 +187,11 @@ class RewardsAutoCfg():
                                    os.environ.get("GOMP_CONTACT_EXIT_THRESHOLD", "0.023")
                                ),
                                "contact_confirm_steps": int(
-                                   os.environ.get("GOMP_CONTACT_CONFIRM_STEPS", "2")
+                                   os.environ.get("GOMP_CONTACT_CONFIRM_STEPS", "1")
                                ),
-                               "lambda_single": float(os.environ.get("GOMP_LAMBDA_SINGLE", "0.02")),
-                               "lambda_progress": float(os.environ.get("GOMP_LAMBDA_PROGRESS", "1.0")),
+                               "bimanual_contact_bonus": float(
+                                   os.environ.get("GOMP_BIMANUAL_CONTACT_BONUS", "0.1")
+                               ),
                            },
                            weight=1.0)
 

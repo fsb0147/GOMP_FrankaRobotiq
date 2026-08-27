@@ -131,6 +131,8 @@ class GOMPRLEnv(ManagerBasedRLEnv):
         self.ee_object_pcd_distance_2 = torch.full((num_envs,), float("inf"), device=device)
         self.object_reward_raw = torch.zeros(num_envs, dtype=torch.float32, device=device)
         self.object_reward_gated = torch.zeros(num_envs, dtype=torch.float32, device=device)
+        self.bimanual_contact_bonus_given = torch.zeros(num_envs, dtype=torch.bool, device=device)
+        self.bimanual_contact_bonus = torch.zeros(num_envs, dtype=torch.float32, device=device)
 
         # Per-episode diagnostics. Contact and distance sums are divided by the
         # episode length at reset; reward sums use RewardManager's dt convention.
@@ -142,6 +144,9 @@ class GOMPRLEnv(ManagerBasedRLEnv):
         self.ee_pcd_distance_2_step_sum = torch.zeros(num_envs, dtype=torch.float32, device=device)
         self.object_reward_raw_episode_sum = torch.zeros(num_envs, dtype=torch.float32, device=device)
         self.object_reward_gated_episode_sum = torch.zeros(num_envs, dtype=torch.float32, device=device)
+        self.bimanual_contact_bonus_episode_sum = torch.zeros(
+            num_envs, dtype=torch.float32, device=device
+        )
 
     def _reset_idx(self, env_ids: Sequence[int]):
         """Reset environments and clear bimanual-contact filter state."""
@@ -174,6 +179,9 @@ class GOMPRLEnv(ManagerBasedRLEnv):
                 ).mean(),
                 "Episode/object_reward_raw": self.object_reward_raw_episode_sum[env_ids_tensor].mean(),
                 "Episode/object_reward_gated": self.object_reward_gated_episode_sum[env_ids_tensor].mean(),
+                "Episode/bimanual_contact_bonus": self.bimanual_contact_bonus_episode_sum[
+                    env_ids_tensor
+                ].mean(),
             }
         else:
             contact_metrics = {}
@@ -195,6 +203,8 @@ class GOMPRLEnv(ManagerBasedRLEnv):
         self.ee_object_pcd_distance_2[env_ids_tensor] = float("inf")
         self.object_reward_raw[env_ids_tensor] = 0.0
         self.object_reward_gated[env_ids_tensor] = 0.0
+        self.bimanual_contact_bonus_given[env_ids_tensor] = False
+        self.bimanual_contact_bonus[env_ids_tensor] = 0.0
         self.contact_1_step_sum[env_ids_tensor] = 0.0
         self.contact_2_step_sum[env_ids_tensor] = 0.0
         self.both_contact_step_sum[env_ids_tensor] = 0.0
@@ -203,6 +213,7 @@ class GOMPRLEnv(ManagerBasedRLEnv):
         self.ee_pcd_distance_2_step_sum[env_ids_tensor] = 0.0
         self.object_reward_raw_episode_sum[env_ids_tensor] = 0.0
         self.object_reward_gated_episode_sum[env_ids_tensor] = 0.0
+        self.bimanual_contact_bonus_episode_sum[env_ids_tensor] = 0.0
 
     def _load_target_pose_config(self, cfg: GOMPEnvCfg):
         """Load one world-frame target orientation for every spawned object."""

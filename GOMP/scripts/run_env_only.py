@@ -92,6 +92,8 @@ def _bimanual_contact_string(env) -> str:
         "contact_transition_count_2",
         "both_contact",
         "single_contact",
+        "bimanual_contact_bonus",
+        "bimanual_contact_bonus_given",
         "object_reward_raw",
         "object_reward_gated",
     )
@@ -110,6 +112,8 @@ def _bimanual_contact_string(env) -> str:
         f"{env.contact_transition_count_2.max().item()}) "
         f"both={env.both_contact.float().mean().item():.2f} "
         f"single={env.single_contact.float().mean().item():.2f} "
+        f"first_both_bonus={env.bimanual_contact_bonus.mean().item():.4f} "
+        f"bonus_given_rate={env.bimanual_contact_bonus_given.float().mean().item():.2f} "
         f"object_reward=({env.object_reward_raw.mean().item():.4f},"
         f"{env.object_reward_gated.mean().item():.4f})"
     )

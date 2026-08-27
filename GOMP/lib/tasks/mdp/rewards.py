@@ -66,30 +66,15 @@ def _update_hysteretic_contact_state(
 def _gate_bimanual_object_reward(
     raw_object_reward: torch.Tensor,
     both_contact: torch.Tensor,
-    single_contact: torch.Tensor,
-    lambda_single: float,
-    lambda_progress: float,
 ) -> torch.Tensor:
     """Gate positive object progress by the filtered bimanual contact state."""
-    if lambda_single < 0.0:
-        raise ValueError(f"lambda_single must be non-negative, got {lambda_single}")
-    if lambda_progress < 0.0:
-        raise ValueError(f"lambda_progress must be non-negative, got {lambda_progress}")
-
-    single_arm_positive_reward = -float(lambda_single) - float(lambda_progress) * torch.clamp_min(
-        raw_object_reward, 0.0
-    )
     # Negative raw rewards remain informative irrespective of contact state.
-    # Positive progress is kept under dual contact, converted to a penalty
-    # under exactly-one-arm contact, and zeroed under no contact.
+    # Positive progress is kept only under dual contact. Single-arm and
+    # no-contact positive progress receive no object-manipulation reward.
     return torch.where(
         raw_object_reward <= 0.0,
         raw_object_reward,
-        torch.where(
-            both_contact,
-            raw_object_reward,
-            torch.where(single_contact, single_arm_positive_reward, torch.zeros_like(raw_object_reward)),
-        ),
+        torch.where(both_contact, raw_object_reward, torch.zeros_like(raw_object_reward)),
     )
 
 
@@ -312,17 +297,16 @@ def manip_object_auto_softsticky(
         require_bimanual_contact: bool = False,
         contact_enter_threshold: float = 0.018,
         contact_exit_threshold: float = 0.023,
-        contact_confirm_steps: int = 2,
-        lambda_single: float = 0.02,
-        lambda_progress: float = 1.0,
+        contact_confirm_steps: int = 1,
+        bimanual_contact_bonus: float = 0.1,
 ):
     """Compute object progress and optionally apply bimanual point-cloud gating.
 
     The reaching reward is separate and is not affected here.  When gating is
     enabled, non-positive raw reward remains unchanged. Positive raw reward is
-    kept under dual contact, converted to a penalty under exactly one contact,
-    and zeroed under no contact. Contact states are temporally filtered before
-    this branch.
+    kept under dual contact and zeroed otherwise. The first stable dual-contact
+    state in each episode receives a one-time additive bonus. Contact states
+    are filtered before this branch.
     """
     object_asset: RigidObject = env.scene[object_cfg.name]
     object_pos = object_asset.data.root_pos_w - env.scene.env_origins  # (num_envs, 3)
@@ -477,7 +461,7 @@ def manip_object_auto_softsticky(
         rwd_kpts = rwd_kpts + vel_bonus_coef * dist_gate_exp * vel_gate
 
     if require_bimanual_contact:
-        both_contact, single_contact = _bimanual_point_cloud_contacts(
+        both_contact, _ = _bimanual_point_cloud_contacts(
             env,
             object_asset,
             ee_frame_cfg,
@@ -490,15 +474,23 @@ def manip_object_auto_softsticky(
         gated_object_reward = _gate_bimanual_object_reward(
             raw_object_reward,
             both_contact,
-            single_contact,
-            lambda_single,
-            lambda_progress,
         )
+        if bimanual_contact_bonus < 0.0:
+            raise ValueError(
+                f"bimanual_contact_bonus must be non-negative, got {bimanual_contact_bonus}"
+            )
+        first_bimanual_contact = both_contact & ~env.bimanual_contact_bonus_given
+        contact_bonus = first_bimanual_contact.to(raw_object_reward.dtype) * float(
+            bimanual_contact_bonus
+        )
+        env.bimanual_contact_bonus_given.logical_or_(both_contact)
+        gated_object_reward = gated_object_reward + contact_bonus
 
         # Current-step diagnostics and per-episode accumulators. RewardManager
         # integrates reward terms by step_dt, so use the same convention here.
         env.object_reward_raw.copy_(raw_object_reward.detach())
         env.object_reward_gated.copy_(gated_object_reward.detach())
+        env.bimanual_contact_bonus.copy_(contact_bonus)
         env.contact_1_step_sum += env.contact_1.to(env.contact_1_step_sum.dtype)
         env.contact_2_step_sum += env.contact_2.to(env.contact_2_step_sum.dtype)
         env.both_contact_step_sum += both_contact.to(env.both_contact_step_sum.dtype)
@@ -507,6 +499,7 @@ def manip_object_auto_softsticky(
         env.ee_pcd_distance_2_step_sum += env.ee_object_pcd_distance_2
         env.object_reward_raw_episode_sum += raw_object_reward.detach() * env.step_dt
         env.object_reward_gated_episode_sum += gated_object_reward.detach() * env.step_dt
+        env.bimanual_contact_bonus_episode_sum += contact_bonus * env.step_dt
         rwd_kpts = gated_object_reward
 
     return rwd_kpts

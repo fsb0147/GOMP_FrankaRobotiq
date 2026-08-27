@@ -374,6 +374,8 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
                         f"{base_env.contact_transition_count_2[0].item()}) "
                         f"both={int(base_env.both_contact[0].item())} "
                         f"single={int(base_env.single_contact[0].item())} "
+                        f"first_both_bonus={base_env.bimanual_contact_bonus[0].item():.4f} "
+                        f"bonus_given={int(base_env.bimanual_contact_bonus_given[0].item())} "
                         f"object_reward=({base_env.object_reward_raw[0].item():.4f},"
                         f"{base_env.object_reward_gated[0].item():.4f})",
                         flush=True,
