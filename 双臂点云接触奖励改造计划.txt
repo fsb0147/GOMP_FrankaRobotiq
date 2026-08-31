@@ -133,8 +133,8 @@ candidate_contact_i 与 stable_contact_i 不同时开始累计 transition_count_
 
     R = 0.2 * R_reaching_object_original
       + R_object_new + R_first_contact
-      - 1e-4 * energy_arm_1
-      - 1e-4 * energy_arm_2
+
+两条机械臂的 energy_penalty 权重均设为 0.0，当前训练不计算能耗惩罚。
 
 
 六、代码修改位置

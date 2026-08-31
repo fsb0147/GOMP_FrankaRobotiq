@@ -203,7 +203,7 @@ class RewardsAutoCfg():
                 joint_names=["panda_joint[1-7]"],
             ),
         },
-        weight=-1e-4,
+        weight=0.0,
     )
 
     energy_penalty_2 = RewTerm(
@@ -214,7 +214,7 @@ class RewardsAutoCfg():
                 joint_names=["panda_joint[1-7]"],
             ),
         },
-        weight=-1e-4,
+        weight=0.0,
     )
 
 
@@ -441,6 +441,7 @@ class GOMPEnvCfg(ManagerBasedRLEnvCfg):
         # simulation settings
         self.sim.dt = 1.0 / 80.0
         self.sim.physx.enable_ccd = True
+        self.sim.physx.gpu_collision_stack_size = 2**28
         self.sim.physics_material.static_friction = 0.5
         self.sim.physics_material.dynamic_friction = 0.5
 

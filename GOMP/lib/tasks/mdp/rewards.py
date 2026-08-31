@@ -461,7 +461,7 @@ def manip_object_auto_softsticky(
         rwd_kpts = rwd_kpts + vel_bonus_coef * dist_gate_exp * vel_gate
 
     if require_bimanual_contact:
-        both_contact, _ = _bimanual_point_cloud_contacts(
+        both_contact, single_contact = _bimanual_point_cloud_contacts(
             env,
             object_asset,
             ee_frame_cfg,
