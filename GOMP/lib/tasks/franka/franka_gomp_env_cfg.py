@@ -430,8 +430,14 @@ class FrankaGOMPEnv(GOMPEnvCfg):
 
         if self.random_scale and self.use_dumped_grasp:
             import hashlib
+            # Reset-orientation metadata must not invalidate the independent
+            # random-scale cache when roll choices are edited.
+            scale_cache_meta_data = [
+                {key: value for key, value in meta.items() if key != "roll_choices_deg"}
+                for meta in meta_data
+            ]
             random_scale_cache_identifier_dict = {
-                "meta_data": meta_data.copy(),
+                "meta_data": scale_cache_meta_data,
                 "origin_len": origin_len,
                 "random_scale": self.random_scale,
                 "scale_range": self.scale_range,

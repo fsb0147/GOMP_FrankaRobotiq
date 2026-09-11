@@ -309,10 +309,10 @@ class EventAutoCfg():
                 # "pitch": (-math.pi, math.pi),
                 "yaw": (-math.pi, math.pi),
             },
-            # Keep the object upright at reset.  Retain a non-empty choice
-            # tuple so reset_object_init_pose still recomputes the root Z from
-            # the rotated bounding box and places the object on the table.
-            "roll_choices": (0.0,),
+            # Sample upright, side-lying, and upside-down reset orientations.
+            # A non-empty tuple also makes reset_object_init_pose recompute the
+            # root Z from the rotated bounding box so the object rests on the table.
+            "roll_choices": (0.0, math.pi / 2, math.pi, -math.pi / 2),
             "velocity_range": {},
             "asset_cfg": SceneEntityCfg("object", body_names="Object"),
         },
@@ -415,7 +415,7 @@ class GOMPEnvCfg(ManagerBasedRLEnvCfg):
     random_object_friction: bool = True
     random_table_friction: bool = True
     object_friction_range: tuple[float, float] = (0.3, 0.7)  # min, max
-    object_restitution_range: tuple[float, float] = (0.0, 0.2)  # min, max
+    object_restitution_range: tuple[float, float] = (0.0, 0.1)  # min, max
     table_friction_range: tuple[float, float] = (0.3, 0.8)  # min, max
     friction_num_buckets: int = 128
     random_mass: bool = True

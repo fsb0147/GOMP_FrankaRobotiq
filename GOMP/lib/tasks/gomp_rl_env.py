@@ -19,6 +19,14 @@ from lib.tasks.franka.franka_gomp_env_cfg import FrankaGOMPEnv
 from lib.utils.etqdm import etqdm
 
 
+# Number of yaw-equivalent goals generated around the world/table Z axis for
+# every configured base target orientation. Keep 8 as the training-compatible
+# default, while allowing evaluation to request a denser candidate set.
+NUM_CONFIGURED_TARGET_YAWS = int(os.environ.get("GOMP_NUM_CONFIGURED_TARGET_YAWS", "8"))
+if NUM_CONFIGURED_TARGET_YAWS < 1:
+    raise ValueError("GOMP_NUM_CONFIGURED_TARGET_YAWS must be at least 1")
+
+
 class GOMPRLEnv(ManagerBasedRLEnv):
 
     def __init__(self, cfg: GOMPEnvCfg, render_mode: str | None = None, **kwargs):
@@ -31,8 +39,6 @@ class GOMPRLEnv(ManagerBasedRLEnv):
             self._load_target_pose_config(cfg)
         if self.visualize_operate_range:
             self._create_operate_range_visualization()
-        if self.visualize_target_position:
-            self._create_target_position_visualization()
         if self.random_object_friction or self.random_table_friction:
             self._setup_material_buckets(cfg)
 
@@ -69,6 +75,13 @@ class GOMPRLEnv(ManagerBasedRLEnv):
         if self.auto_target:
             self._preprocess_auto_target(cfg)
 
+        # Target markers depend on auto_grasp_targets. Create and synchronize
+        # them only after all target candidates have been initialized.
+        if self.visualize_target_position:
+            self._create_target_position_visualization()
+            all_env_ids = torch.arange(self.num_envs, dtype=torch.long, device=self.device)
+            self._update_target_position_visualization(all_env_ids)
+
     def _load_task_buffer(self, cfg: GOMPEnvCfg):
         self.debug = cfg.debug
         self.use_dumped_grasp = cfg.use_dumped_grasp
@@ -86,6 +99,16 @@ class GOMPRLEnv(ManagerBasedRLEnv):
         self.random_table_friction = cfg.random_table_friction
         self.visualize_operate_range = os.environ.get("GOMP_VISUALIZE_OPERATE_RANGE", "0") == "1"
         self.visualize_target_position = os.environ.get("GOMP_VISUALIZE_TARGET_POSITION", "0") == "1"
+        # Default to printing during visual inference, while keeping headless
+        # training logs quiet. Keep GOMP_PRINT_TARGET_XY as a legacy alias.
+        print_target_xyz = os.environ.get(
+            "GOMP_PRINT_TARGET_XYZ",
+            os.environ.get(
+                "GOMP_PRINT_TARGET_XY",
+                "1" if self.visualize_target_position else "0",
+            ),
+        )
+        self.print_target_xyz = print_target_xyz == "1"
         self.robot_init_joints_box = {
             "min": torch.tensor(cfg.robot_init_joints_box[0], device=cfg.sim.device, dtype=torch.float32),
             "max": torch.tensor(cfg.robot_init_joints_box[1], device=cfg.sim.device, dtype=torch.float32),
@@ -187,6 +210,30 @@ class GOMPRLEnv(ManagerBasedRLEnv):
             contact_metrics = {}
 
         super()._reset_idx(env_ids_tensor)
+
+        # Reset events sample a new obj_goal_state. Refresh the USD markers
+        # afterwards so every episode displays the target actually being used.
+        # _reset_idx may run during the base constructor, hence these guards.
+        if (
+            env_ids_tensor.numel() > 0
+            and getattr(self, "visualize_target_position", False)
+            and hasattr(self, "_target_frame_ops")
+            and hasattr(self, "auto_grasp_targets")
+        ):
+            self._update_target_position_visualization(env_ids_tensor)
+
+        if env_ids_tensor.numel() > 0 and getattr(self, "print_target_xyz", False):
+            target_xyz_local = self.obj_goal_state[env_ids_tensor, :3]
+            target_xyz_world = target_xyz_local + self.scene.env_origins[env_ids_tensor, :3]
+            env_id_values = env_ids_tensor.detach().cpu().tolist()
+            local_values = target_xyz_local.detach().cpu().tolist()
+            world_values = target_xyz_world.detach().cpu().tolist()
+            for env_id, local_xyz, world_xyz in zip(env_id_values, local_values, world_values):
+                print(
+                    f"[TARGET_XYZ] env={env_id} "
+                    f"local=({local_xyz[0]:.4f},{local_xyz[1]:.4f},{local_xyz[2]:.4f}) "
+                    f"world=({world_xyz[0]:.4f},{world_xyz[1]:.4f},{world_xyz[2]:.4f})"
+                )
         self.extras["log"].update(contact_metrics)
 
         if env_ids_tensor.numel() == 0:
@@ -331,10 +378,10 @@ class GOMPRLEnv(ManagerBasedRLEnv):
         )
 
     def _create_target_position_visualization(self):
-        """Create non-physical RGB frames that track the target poses."""
+        """Create non-physical RGB frames that track the full target poses."""
         self._target_frame_ops = []
         env_origins = self.scene.env_origins.detach().cpu().tolist()
-        num_target_frames = 8 if self.configured_target_quat is not None else 1
+        num_target_frames = NUM_CONFIGURED_TARGET_YAWS if self.configured_target_quat is not None else 1
         axis_length = 0.08
         axis_width = 0.006
         axes = (
@@ -539,15 +586,20 @@ class GOMPRLEnv(ManagerBasedRLEnv):
                         f"Mesh {mesh_prim.GetPath()} is not a descendant of {obj_prim_path}"
                     )
 
+                # GfMatrix follows USD's row-vector convention. A mesh-local
+                # point is transformed towards Object as
+                #     p_mesh @ M_mesh @ M_parent @ ...
+                # so accumulate the chain from the mesh up to Object and apply
+                # the resulting matrix on the right of the homogeneous points.
                 transform_matrix = np.eye(4, dtype=np.float64)
-                for prim in reversed(prim_chain):
+                for prim in prim_chain:
                     transform_matrix = transform_matrix @ np.array(
                         UsdGeom.Xformable(prim).GetLocalTransformation()
                     )
                 vertices_h = np.concatenate(
                     [vertices, np.ones((vertices.shape[0], 1))], axis=1
                 )
-                vertices_transformed = (transform_matrix @ vertices_h.T).T[:, :3]
+                vertices_transformed = (vertices_h @ transform_matrix)[:, :3]
 
             xform = UsdGeom.Xformable(obj_prim)
             scale_attr = xform.GetPrim().GetAttribute("xformOp:scale")
@@ -555,8 +607,14 @@ class GOMPRLEnv(ManagerBasedRLEnv):
             scale = np.array([sx, sy, sz])
             vertices_transformed = vertices_transformed * scale[np.newaxis, :]
 
-            verts_list.append(torch.tensor(vertices_transformed, dtype=torch.float32, device=self.device))
-            faces_list.append(torch.tensor(faces, dtype=torch.int32, device=self.device))
+            # Keep the full-resolution mesh on CPU.  The default policy only
+            # consumes the sampled point cloud below, so retaining every
+            # environment's vertices and triangle indices on CUDA wastes a
+            # large amount of VRAM for high-resolution object collections.
+            # NVDR observations explicitly transfer/pack these tensors on the
+            # render device when that optional observation path is used.
+            verts_list.append(torch.tensor(vertices_transformed, dtype=torch.float32, device="cpu"))
+            faces_list.append(torch.tensor(faces, dtype=torch.int32, device="cpu"))
 
             tri_mesh = trimesh.Trimesh(vertices=vertices_transformed, faces=faces, process=False)
             # sampled_points, face_indices = trimesh.sample.sample_surface_even(tri_mesh, self.num_points)
@@ -575,6 +633,65 @@ class GOMPRLEnv(ManagerBasedRLEnv):
         self.obj_faces_list = faces_list
         self.obj_verts_counts = [v.shape[0] if v is not None else 0 for v in verts_list]
         self.obj_faces_counts = [f.shape[0] if f is not None else 0 for f in faces_list]
+        self._load_object_roll_choices(cfg)
+
+    def _load_object_roll_choices(self, cfg: GOMPEnvCfg):
+        """Build padded per-environment reset-roll choices from object metadata."""
+        reset_term = cfg.events.reset_object_init_pose
+        fallback_choices = tuple(reset_term.params.get("roll_choices") or ())
+        if not fallback_choices:
+            raise ValueError("reset_object_init_pose requires at least one fallback roll choice")
+
+        choices_by_env = []
+        customized_object_ids = set()
+        for env_id in range(self.num_envs):
+            meta = cfg.meta_data[env_id % len(cfg.meta_data)]
+            choices_deg = meta.get("roll_choices_deg")
+            if choices_deg is None:
+                choices_rad = [float(value) for value in fallback_choices]
+            else:
+                if not isinstance(choices_deg, list) or not choices_deg:
+                    raise ValueError(
+                        f"Object id={meta.get('id', env_id)!r} roll_choices_deg must be a non-empty JSON list"
+                    )
+                try:
+                    choices_deg_array = np.asarray(choices_deg, dtype=np.float32)
+                except (TypeError, ValueError) as exc:
+                    raise ValueError(
+                        f"Object id={meta.get('id', env_id)!r} roll_choices_deg must contain only numbers"
+                    ) from exc
+                if choices_deg_array.ndim != 1 or not np.isfinite(choices_deg_array).all():
+                    raise ValueError(
+                        f"Object id={meta.get('id', env_id)!r} roll_choices_deg must be a finite one-dimensional list"
+                    )
+                choices_rad = np.deg2rad(choices_deg_array).tolist()
+                customized_object_ids.add(str(meta.get("id", env_id)))
+            choices_by_env.append(choices_rad)
+
+        max_choices = max(len(values) for values in choices_by_env)
+        padded_choices = torch.zeros(
+            (self.num_envs, max_choices), dtype=torch.float32, device=self.device
+        )
+        choice_counts = torch.empty(self.num_envs, dtype=torch.long, device=self.device)
+        for env_id, choices in enumerate(choices_by_env):
+            count = len(choices)
+            padded_choices[env_id, :count] = torch.tensor(
+                choices, dtype=torch.float32, device=self.device
+            )
+            choice_counts[env_id] = count
+
+        self.object_roll_choices = padded_choices
+        self.object_roll_choice_counts = choice_counts
+        if customized_object_ids:
+            print(
+                "[INFO] Loaded per-object roll_choices_deg for "
+                f"{len(customized_object_ids)} object(s) from the object JSON."
+            )
+        else:
+            print(
+                "[INFO] No per-object roll_choices_deg found; using the global fallback "
+                f"for all objects: {fallback_choices} radians."
+            )
 
     def _setup_material_buckets(self, cfg):
         """Sample a small set of materials used to randomize friction on reset."""
@@ -808,7 +925,7 @@ class GOMPRLEnv(ManagerBasedRLEnv):
 
     def _preprocess_auto_target(self, cfg: GOMPEnvCfg):
         if self.configured_target_quat is not None:
-            num_yaw_targets = 8
+            num_yaw_targets = NUM_CONFIGURED_TARGET_YAWS
             base_rotmat = math_utils.matrix_from_quat(self.configured_target_quat)
             yaw_angles = (
                 torch.arange(num_yaw_targets, dtype=torch.float32, device=self.device)
@@ -828,8 +945,8 @@ class GOMPRLEnv(ManagerBasedRLEnv):
             yaw_rotmat[:, 2, 2] = 1.0
 
             # Left multiplication rotates the configured world-frame orientation
-            # around the table/world Z axis at 45-degree intervals.
-            target_rotmat = yaw_rotmat.unsqueeze(0) @ base_rotmat.unsqueeze(1)  # (N, 8, 3, 3)
+            # around the table/world Z axis at evenly spaced intervals.
+            target_rotmat = yaw_rotmat.unsqueeze(0) @ base_rotmat.unsqueeze(1)  # (N, G, 3, 3)
             obj_pcd_target = (
                 target_rotmat @ self.obj_pcd_from_mesh.unsqueeze(1).transpose(2, 3)
             ).transpose(2, 3)
@@ -844,8 +961,8 @@ class GOMPRLEnv(ManagerBasedRLEnv):
                 target_rotmat.reshape(-1, 3, 3)
             ).reshape(self.num_envs, num_yaw_targets, 4)
             # Auto rewards and success checks consume this candidate set. A configured
-            # base pose expands into eight exact goals around the table Z axis.
-            self.auto_grasp_targets = torch.cat([target_xyz, target_quat], dim=2)  # (N, 8, 7)
+            # The base pose expands into evenly-spaced exact goals around the table Z axis.
+            self.auto_grasp_targets = torch.cat([target_xyz, target_quat], dim=2)  # (N, G, 7)
             self.sticky_mgr = StickyTargetManager(
                 num_envs=self.num_envs,
                 num_goals=num_yaw_targets,

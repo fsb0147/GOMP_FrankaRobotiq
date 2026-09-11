@@ -40,6 +40,60 @@ parser.add_argument(
     default="camera",
     help="Scene sensor name to read RGB frames from when recording env images.",
 )
+parser.add_argument(
+    "--record_env_videos",
+    action="store_true",
+    default=False,
+    help="Record one independent MP4 for each environment until its evaluation episodes finish.",
+)
+parser.add_argument(
+    "--record_env_results",
+    action="store_true",
+    default=False,
+    help="Write per-environment success CSV without creating cameras or MP4 files.",
+)
+parser.add_argument(
+    "--record_env_results_dir",
+    type=str,
+    default=None,
+    help="Output directory for the per-environment success CSV when videos are disabled.",
+)
+parser.add_argument(
+    "--record_env_videos_dir",
+    type=str,
+    default=None,
+    help="Output directory for per-environment MP4 files. Defaults to logs/.../env_videos/play.",
+)
+parser.add_argument(
+    "--record_env_videos_sensor",
+    type=str,
+    default="record_camera",
+    help="Scene TiledCamera sensor name used for per-environment videos.",
+)
+parser.add_argument("--record_env_video_width", type=int, default=640, help="Per-environment video width.")
+parser.add_argument("--record_env_video_height", type=int, default=480, help="Per-environment video height.")
+parser.add_argument(
+    "--record_env_video_fps",
+    type=float,
+    default=0.0,
+    help="Per-environment video FPS. Values <= 0 use the environment control frequency.",
+)
+parser.add_argument(
+    "--record_env_camera_eye",
+    type=float,
+    nargs=3,
+    default=(1.8, 1.8, 1.4),
+    metavar=("X", "Y", "Z"),
+    help="Camera eye position relative to each environment origin.",
+)
+parser.add_argument(
+    "--record_env_camera_target",
+    type=float,
+    nargs=3,
+    default=(0.0, 0.47625, 0.25),
+    metavar=("X", "Y", "Z"),
+    help="Camera look-at target relative to each environment origin.",
+)
 parser.add_argument("--disable_fabric",
                     action="store_true",
                     default=False,
@@ -64,7 +118,7 @@ AppLauncher.add_app_launcher_args(parser)
 # parse the arguments
 args_cli, hydra_args = parser.parse_known_args()
 # always enable cameras to record video
-if args_cli.video or args_cli.record_env_images:
+if args_cli.video or args_cli.record_env_images or args_cli.record_env_videos:
     args_cli.enable_cameras = True
 
 # clear out sys.argv for Hydra
@@ -76,6 +130,9 @@ simulation_app = app_launcher.app
 """Rest everything follows."""
 
 import gymnasium as gym
+import atexit
+import csv
+import json
 import numpy as np
 import os
 import time
@@ -94,6 +151,8 @@ from isaaclab.envs import (
     ManagerBasedRLEnvCfg,
     multi_agent_to_single_agent,
 )
+import isaaclab.sim as sim_utils
+from isaaclab.sensors import TiledCameraCfg
 from isaaclab.utils.assets import retrieve_file_path
 from isaaclab.utils.dict import print_dict
 from isaaclab.utils.pretrained_checkpoint import get_published_pretrained_checkpoint
@@ -181,6 +240,68 @@ def _extract_sensor_rgb_frames(env_unwrapped, sensor_name: str, num_envs: int) -
     return _extract_env_frames(rgb, num_envs)
 
 
+def _object_ids_for_envs(object_file: str | None, num_envs: int) -> list[str]:
+    """Resolve the fixed, sequential MultiAssetSpawner object id for each environment."""
+    if not object_file:
+        return [str(env_id) for env_id in range(num_envs)]
+    object_path = Path(object_file)
+    if not object_path.is_absolute():
+        object_path = Path.cwd() / object_path
+    with object_path.open("r", encoding="utf-8") as stream:
+        entries = json.load(stream)
+    if not entries:
+        raise ValueError(f"Object dataset is empty: {object_path}")
+    return [str(entries[env_id % len(entries)].get("id", env_id % len(entries))) for env_id in range(num_envs)]
+
+
+class _PerEnvVideoRecorder:
+    """Stream RGB frames from a batched camera into one MP4 per environment."""
+
+    def __init__(self, output_dir: Path, object_ids: list[str], fps: float):
+        import cv2
+
+        self._cv2 = cv2
+        self.output_dir = output_dir
+        self.output_dir.mkdir(parents=True, exist_ok=True)
+        self.object_ids = object_ids
+        self.fps = fps
+        self._writers = [None] * len(object_ids)
+        self.frame_counts = [0] * len(object_ids)
+        self.paths = [
+            self.output_dir / f"object_{object_id}_env_{env_id:02d}.mp4"
+            for env_id, object_id in enumerate(object_ids)
+        ]
+
+    def write(self, frames: list[np.ndarray], active_envs: np.ndarray):
+        if len(frames) != len(self.object_ids):
+            raise RuntimeError(
+                f"Per-environment camera returned {len(frames)} frames; expected {len(self.object_ids)}."
+            )
+        for env_id, frame in enumerate(frames):
+            if not bool(active_envs[env_id]):
+                continue
+            frame = _as_hwc_uint8(frame)
+            height, width = frame.shape[:2]
+            writer = self._writers[env_id]
+            if writer is None:
+                writer = self._cv2.VideoWriter(
+                    str(self.paths[env_id]),
+                    self._cv2.VideoWriter_fourcc(*"mp4v"),
+                    self.fps,
+                    (width, height),
+                )
+                if not writer.isOpened():
+                    raise RuntimeError(f"Failed to open MP4 writer: {self.paths[env_id]}")
+                self._writers[env_id] = writer
+            writer.write(np.ascontiguousarray(frame[..., ::-1]))
+            self.frame_counts[env_id] += 1
+
+    def close(self):
+        for writer in self._writers:
+            if writer is not None:
+                writer.release()
+
+
 @hydra_task_config(args_cli.task, args_cli.agent)
 def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agent_cfg: RslRlBaseRunnerCfg):
     """Play with RSL-RL agent."""
@@ -196,6 +317,40 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
     # note: certain randomizations occur in the environment initialization so we set the seed here
     env_cfg.seed = agent_cfg.seed
     env_cfg.sim.device = args_cli.device if args_cli.device is not None else env_cfg.sim.device
+
+    if args_cli.record_env_videos:
+        if args_cli.record_env_video_width <= 0 or args_cli.record_env_video_height <= 0:
+            raise ValueError("Per-environment video width and height must be positive.")
+        if not (getattr(env_cfg, "debug", False) or getattr(env_cfg, "use_dumped_grasp", False)):
+            raise ValueError(
+                "Per-environment object/video mapping requires fixed MultiAssetSpawner ordering. "
+                "Enable use_dumped_grasp or debug so random_choice=False."
+            )
+        sensor_name = args_cli.record_env_videos_sensor
+        if getattr(env_cfg.scene, sensor_name, None) is not None:
+            raise ValueError(f"Scene entity '{sensor_name}' already exists; choose another video sensor name.")
+        setattr(
+            env_cfg.scene,
+            sensor_name,
+            TiledCameraCfg(
+                prim_path="{ENV_REGEX_NS}/RecordCamera",
+                update_period=0.0,
+                height=args_cli.record_env_video_height,
+                width=args_cli.record_env_video_width,
+                data_types=["rgb"],
+                spawn=sim_utils.PinholeCameraCfg(
+                    focal_length=24.0,
+                    focus_distance=400.0,
+                    horizontal_aperture=20.955,
+                    clipping_range=(0.1, 20.0),
+                ),
+                offset=TiledCameraCfg.OffsetCfg(
+                    pos=(0.0, 0.0, 0.0),
+                    rot=(1.0, 0.0, 0.0, 0.0),
+                    convention="world",
+                ),
+            ),
+        )
 
     # specify directory for logging experiments
     log_root_path = os.path.join("logs", "rsl_rl", agent_cfg.experiment_name)
@@ -280,6 +435,30 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
                                  bool(getattr(policy_nn, "is_recurrent", False)))
 
     dt = env.unwrapped.step_dt
+    record_env_videos = args_cli.record_env_videos
+    record_env_results = args_cli.record_env_results or record_env_videos
+    env_video_recorder = None
+    record_object_ids = None
+    result_output_dir = None
+    if record_env_results:
+        object_file = os.environ.get("GOMP_OBJECT_FILE", getattr(env_cfg, "object_file", None))
+        record_object_ids = _object_ids_for_envs(object_file, env.num_envs)
+        result_output_dir = Path(args_cli.record_env_results_dir) if args_cli.record_env_results_dir else (
+            Path(args_cli.record_env_videos_dir) if args_cli.record_env_videos_dir else Path(log_dir) / "env_results" / "play"
+        )
+    if record_env_videos:
+        video_root = Path(args_cli.record_env_videos_dir) if args_cli.record_env_videos_dir else (
+            Path(log_dir) / "env_videos" / "play")
+        video_fps = args_cli.record_env_video_fps if args_cli.record_env_video_fps > 0 else 1.0 / dt
+        env_video_recorder = _PerEnvVideoRecorder(video_root, record_object_ids, video_fps)
+        atexit.register(env_video_recorder.close)
+        print(f"[INFO] Recording per-environment MP4 files to: {video_root}")
+        print(f"[INFO] Per-environment video FPS: {video_fps:.3f}")
+        for env_id, object_id in enumerate(record_object_ids):
+            print(f"[ENV_OBJECT_MAP] env={env_id} object_id={object_id}")
+    elif record_env_results:
+        print(f"[INFO] Recording per-environment success CSV only to: {result_output_dir}")
+
     record_env_images = args_cli.record_env_images
     frame_idx_per_env = None
     env_image_dirs = None
@@ -301,16 +480,34 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
     obs, _ = env.reset()
     if should_reset_hidden_state:
         policy_nn.reset()
+    if record_env_videos:
+        record_camera = env.unwrapped.scene[args_cli.record_env_videos_sensor]
+        env_origins = env.unwrapped.scene.env_origins
+        eye_offset = torch.tensor(args_cli.record_env_camera_eye, device=env_origins.device, dtype=env_origins.dtype)
+        target_offset = torch.tensor(
+            args_cli.record_env_camera_target, device=env_origins.device, dtype=env_origins.dtype
+        )
+        record_camera.set_world_poses_from_view(env_origins + eye_offset, env_origins + target_offset)
+        record_camera.reset()
 
     timestep = 0
     debug_actions = os.environ.get("GOMP_DEBUG_ACTIONS", "0") == "1"
     debug_contacts = os.environ.get("GOMP_DEBUG_CONTACTS", "0") == "1"
     debug_every = max(1, int(os.environ.get("GOMP_DEBUG_EVERY", "100")))
     max_play_steps = max(0, int(os.environ.get("GOMP_PLAY_MAX_STEPS", "0")))
+    exit_after_video = os.environ.get("GOMP_EXIT_AFTER_VIDEO", "1").strip().lower() not in {
+        "0", "false", "no", "off"
+    }
     print_episode_results = os.environ.get("GOMP_PRINT_EPISODE_RESULTS", "1") == "1"
+    test_time = 50
+    if args_cli.video and not exit_after_video:
+        print(
+            f"[BIMANUAL_PLAY] recording the first {args_cli.video_length} steps, "
+            f"then continuing evaluation until all environments finish {test_time} episodes",
+            flush=True,
+        )
     debug_step = 0
     debug_initial_joint_pos = None
-    test_time = 50
     sucess_buffer = torch.zeros(env.num_envs, dtype=torch.long, device=env.device)
     total_buffer = torch.zeros(env.num_envs, dtype=torch.long, device=env.device)
     success_time_buffer = torch.zeros((env.num_envs, test_time), dtype=torch.float32, device=env.device)
@@ -422,6 +619,11 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
                 sucess_buffer[count_mask] += success_env[count_mask].to(dtype=sucess_buffer.dtype)
                 episode_step_buffer[done_mask] = 0
                 episode_start_d_buffer[done_mask] = 0.0
+                if record_env_videos:
+                    frames = _extract_sensor_rgb_frames(
+                        env.unwrapped, args_cli.record_env_videos_sensor, env.num_envs
+                    )
+                    env_video_recorder.write(frames, count_mask.detach().cpu().numpy())
                 if record_env_images:
                     frames = _extract_sensor_rgb_frames(env.unwrapped, record_sensor_name, env.num_envs)
                     if len(frames) != env.num_envs:
@@ -455,11 +657,23 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
                       f"max={delta_ds.max().item():.4f}")
                 final_d_last = final_d_buffer[:, -1]
                 print(f"Final d of last episode (mean over envs): {final_d_last.mean().item():.4f}")
+                if record_object_ids is not None:
+                    for env_id, object_id in enumerate(record_object_ids):
+                        success_count = int(sucess_buffer[env_id].item())
+                        episode_count = int(total_buffer[env_id].item())
+                        success_rate = success_count / episode_count if episode_count else 0.0
+                        print(
+                            f"[ENV_RESULT] env={env_id} object_id={object_id} "
+                            f"success={success_count}/{episode_count} rate={success_rate:.6f}",
+                            flush=True,
+                        )
                 break
         if args_cli.video:
             timestep += 1
-            # Exit the play loop after recording one video
-            if timestep == args_cli.video_length:
+            # By default, preserve the original behavior and exit after one video.
+            # For dataset evaluation, recording can stop while inference continues
+            # until the per-environment episode target is reached.
+            if exit_after_video and timestep >= args_cli.video_length:
                 break
         debug_step += 1
         if max_play_steps > 0 and debug_step >= max_play_steps:
@@ -470,6 +684,30 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
         sleep_time = dt - (time.time() - start_time)
         if args_cli.real_time and sleep_time > 0:
             time.sleep(sleep_time)
+
+    if record_env_results:
+        if env_video_recorder is not None:
+            env_video_recorder.close()
+        assert result_output_dir is not None
+        result_output_dir.mkdir(parents=True, exist_ok=True)
+        summary_path = result_output_dir / "success_summary.csv"
+        with summary_path.open("w", encoding="utf-8", newline="") as stream:
+            writer = csv.writer(stream)
+            writer.writerow(["env_id", "object_id", "success", "total", "success_rate", "frames", "video"])
+            for env_id, object_id in enumerate(record_object_ids):
+                success_count = int(sucess_buffer[env_id].item())
+                episode_count = int(total_buffer[env_id].item())
+                success_rate = success_count / episode_count if episode_count else 0.0
+                writer.writerow([
+                    env_id,
+                    object_id,
+                    success_count,
+                    episode_count,
+                    f"{success_rate:.6f}",
+                    env_video_recorder.frame_counts[env_id] if env_video_recorder is not None else 0,
+                    env_video_recorder.paths[env_id].name if env_video_recorder is not None else "",
+                ])
+        print(f"[INFO] Per-environment success summary: {summary_path}", flush=True)
 
     # close the simulator
     env.close()

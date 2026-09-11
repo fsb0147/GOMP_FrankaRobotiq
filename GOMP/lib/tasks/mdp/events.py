@@ -207,7 +207,16 @@ def reset_object_init_pose(
     range_list = [pose_range.get(key, (0.0, 0.0)) for key in ["x", "y", "z", "roll", "pitch", "yaw"]]
     ranges = torch.tensor(range_list, device=asset.device)
     rand_samples = math_utils.sample_uniform(ranges[:, 0], ranges[:, 1], (len(env_ids), 6), device=asset.device)
-    if roll_choices:
+    if hasattr(env, "object_roll_choices") and hasattr(env, "object_roll_choice_counts"):
+        per_env_choices = env.object_roll_choices[env_ids]
+        per_env_counts = env.object_roll_choice_counts[env_ids]
+        # Multiplying a [0, 1) sample by each row's valid count supports a
+        # different number of equally likely roll choices for every object.
+        roll_indices = torch.floor(
+            torch.rand(len(env_ids), device=asset.device) * per_env_counts.to(dtype=torch.float32)
+        ).to(dtype=torch.long)
+        rand_samples[:, 3] = per_env_choices.gather(1, roll_indices.unsqueeze(1)).squeeze(1)
+    elif roll_choices:
         roll_values = torch.tensor(roll_choices, dtype=rand_samples.dtype, device=asset.device)
         roll_indices = torch.randint(roll_values.numel(), (len(env_ids),), device=asset.device)
         rand_samples[:, 3] = roll_values[roll_indices]
@@ -215,7 +224,7 @@ def reset_object_init_pose(
     positions = root_states[:, 0:3] + env.scene.env_origins[env_ids] + rand_samples[:, 0:3]
     orientations_delta = math_utils.quat_from_euler_xyz(rand_samples[:, 3], rand_samples[:, 4], rand_samples[:, 5])
     orientations = math_utils.quat_mul(root_states[:, 3:7], orientations_delta)
-    if roll_choices:
+    if roll_choices or hasattr(env, "object_roll_choices"):
         # A 90-degree roll changes the object's vertical extent. Recompute the
         # root Z from the rotated local bounding-box corners so the object's
         # lowest point remains on the configured table surface.

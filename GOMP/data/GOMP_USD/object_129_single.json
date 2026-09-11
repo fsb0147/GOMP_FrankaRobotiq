@@ -1,0 +1,15 @@
+[
+    {
+        "id": 129,
+        "usd_path": "/home/shubao/OM/Mesh/isaaclab_il/129/isaaclab_il_mesh_129/gomp_isaaclab_il_mesh_129.usd",
+        "scale": [
+            1.0,
+            1.0,
+            1.0
+        ],
+        "source_usd_path": "/home/shubao/OM/Mesh/isaaclab_il/129/isaaclab_il_mesh_129/gomp_isaaclab_il_mesh_129.usd",
+        "roll_choices_deg": [
+            0
+        ]
+    }
+]

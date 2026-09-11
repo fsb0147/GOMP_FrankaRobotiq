@@ -259,7 +259,10 @@ def get_nvdr_point_cloud_random_viewpoint(
     vert_offsets = []
     offset = 0
     for i in range(env.num_envs):
-        verts_local = env.obj_verts_list[i]
+        # Full-resolution meshes are kept on CPU by _load_data() to avoid
+        # duplicating large per-environment meshes in simulation VRAM.  This
+        # optional NVDR path transfers only the tensors it needs.
+        verts_local = env.obj_verts_list[i].to(device=env.device, dtype=torch.float32)
         v_min = verts_local.min(dim=0).values
         v_max = verts_local.max(dim=0).values
         center = 0.5 * (v_min + v_max)
@@ -290,7 +293,10 @@ def get_nvdr_point_cloud_random_viewpoint(
         offset += verts_ndc.shape[0]
 
     faces_packed = torch.cat(
-        [env.obj_faces_list[i] + vert_offsets[i] for i in range(env.num_envs)],
+        [
+            env.obj_faces_list[i].to(device=env.device, dtype=torch.int32) + vert_offsets[i]
+            for i in range(env.num_envs)
+        ],
         dim=0,
     )
     verts_ndc_packed = torch.cat(verts_ndc_list, dim=0).contiguous()
