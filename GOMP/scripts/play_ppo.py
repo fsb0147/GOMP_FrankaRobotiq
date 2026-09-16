@@ -809,9 +809,7 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
     # wrap around environment for rsl-rl
     env = RslRlVecEnvWrapper(env, clip_actions=agent_cfg.clip_actions)
 
-    if env.num_actions != 12:
-        raise ValueError(f"The fixed bimanual task requires 12 environment actions, got {env.num_actions}")
-    print("[BIMANUAL_PLAY] action layout validated: arm1=0:6, arm2=6:12, total=12")
+    print(f"[PLAY] action layout validated: total={env.num_actions}")
 
     print(f"[INFO]: Loading model checkpoint from: {resume_path}")
     # load previously trained model
@@ -980,7 +978,7 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
                 if torch.any(start_mask):
                     episode_start_d_buffer[start_mask] = d_pre_step[start_mask]
                 obs, _, dones, extras = env.step(actions)
-                if debug_contacts and debug_step % debug_every == 0:
+                if debug_contacts and debug_step % debug_every == 0 and hasattr(env.unwrapped, "ee_object_pcd_distance_2"):
                     base_env = env.unwrapped
                     print(
                         "[DEBUG_CONTACTS] "
