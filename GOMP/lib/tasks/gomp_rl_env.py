@@ -224,7 +224,7 @@ class GOMPRLEnv(ManagerBasedRLEnv):
         """Create non-physical RGB frames that track the target poses."""
         self._target_frame_ops = []
         env_origins = self.scene.env_origins.detach().cpu().tolist()
-        num_target_frames = 8 if self.configured_target_quat is not None else 1
+        num_target_frames = int(os.environ.get("GOMP_NUM_CONFIGURED_TARGET_YAWS", "20")) if self.configured_target_quat is not None else 1
         axis_length = 0.08
         axis_width = 0.006
         axes = (
@@ -706,7 +706,9 @@ class GOMPRLEnv(ManagerBasedRLEnv):
 
     def _preprocess_auto_target(self, cfg: GOMPEnvCfg):
         if self.configured_target_quat is not None:
-            num_yaw_targets = 8
+            num_yaw_targets = int(os.environ.get("GOMP_NUM_CONFIGURED_TARGET_YAWS", "20"))
+            if num_yaw_targets <= 0:
+                raise ValueError("GOMP_NUM_CONFIGURED_TARGET_YAWS must be positive")
             base_rotmat = math_utils.matrix_from_quat(self.configured_target_quat)
             yaw_angles = (
                 torch.arange(num_yaw_targets, dtype=torch.float32, device=self.device)
@@ -726,7 +728,7 @@ class GOMPRLEnv(ManagerBasedRLEnv):
             yaw_rotmat[:, 2, 2] = 1.0
 
             # Left multiplication rotates the configured world-frame orientation
-            # around the table/world Z axis at 45-degree intervals.
+            # around the table/world Z axis at equal angular intervals.
             target_rotmat = yaw_rotmat.unsqueeze(0) @ base_rotmat.unsqueeze(1)  # (N, 8, 3, 3)
             obj_pcd_target = (
                 target_rotmat @ self.obj_pcd_from_mesh.unsqueeze(1).transpose(2, 3)
@@ -742,8 +744,8 @@ class GOMPRLEnv(ManagerBasedRLEnv):
                 target_rotmat.reshape(-1, 3, 3)
             ).reshape(self.num_envs, num_yaw_targets, 4)
             # Auto rewards and success checks consume this candidate set. A configured
-            # base pose expands into eight exact goals around the table Z axis.
-            self.auto_grasp_targets = torch.cat([target_xyz, target_quat], dim=2)  # (N, 8, 7)
+            # base pose expands into fixed goals around the table Z axis.
+            self.auto_grasp_targets = torch.cat([target_xyz, target_quat], dim=2)
             self.sticky_mgr = StickyTargetManager(
                 num_envs=self.num_envs,
                 num_goals=num_yaw_targets,
