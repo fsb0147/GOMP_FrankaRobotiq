@@ -525,9 +525,65 @@ class FrankaGOMPEnv(GOMPEnvCfg):
                 rot=[1, 0, 0, 0]),
         )
 
+    def _load_kinematic_obstacle(self):
+        """Optionally add one fixed collision obstacle to every environment.
+
+        This is intentionally opt-in so training scenes remain unchanged.  It is
+        primarily useful for scripted inference cases where the policy object
+        must follow a path around a known tabletop obstacle.
+        """
+        obstacle_usd = os.environ.get("GOMP_OBSTACLE_USD")
+        if not obstacle_usd:
+            self._obstacle_is_dynamic = False
+            return
+
+        obstacle_kinematic = os.environ.get("GOMP_OBSTACLE_KINEMATIC", "1").strip().lower() not in {
+            "0", "false", "no", "off"
+        }
+        obstacle_pos = tuple(_env_vec3("GOMP_OBSTACLE_POS", [0.5, 0.48, self.table_height]))
+        obstacle_scale = tuple(_env_vec3("GOMP_OBSTACLE_SCALE", [1.0, 1.0, 1.0]))
+        obstacle_rot = _env_vec4("GOMP_OBSTACLE_ROT_WXYZ", [1.0, 0.0, 0.0, 0.0])
+        obstacle_density = float(os.environ.get("GOMP_OBSTACLE_DENSITY", "1000.0"))
+        self.scene.obstacle = RigidObjectCfg(
+            prim_path="/World/envs/env_.*/Obstacle",
+            spawn=sim_utils.UsdFileCfg(
+                usd_path=obstacle_usd,
+                rigid_props=RigidBodyPropertiesCfg(
+                    rigid_body_enabled=True,
+                    # Kinematic obstacles stay fixed. Dynamic obstacles can
+                    # be pushed and are restored by the reset event below.
+                    kinematic_enabled=obstacle_kinematic,
+                    disable_gravity=obstacle_kinematic,
+                ),
+                collision_props=sim_utils.CollisionPropertiesCfg(collision_enabled=True),
+                mass_props=sim_utils.MassPropertiesCfg(density=obstacle_density),
+                scale=obstacle_scale,
+            ),
+            init_state=RigidObjectCfg.InitialStateCfg(pos=obstacle_pos, rot=obstacle_rot),
+        )
+        self._obstacle_is_dynamic = not obstacle_kinematic
+        mode = "dynamic/pushable" if self._obstacle_is_dynamic else "kinematic/fixed"
+        print(f"[INFO] Added {mode} obstacle: usd={obstacle_usd}, pos={obstacle_pos}")
+
     def __post_init__(self):
         # post init of parent
         super().__post_init__()
+
+        # Optional inference-time override for the task object's material.
+        # Keeping these as one-point ranges preserves the existing material
+        # bucket/reset path while making every sampled value deterministic.
+        object_static_friction = os.environ.get("GOMP_OBJECT_STATIC_FRICTION")
+        object_dynamic_friction = os.environ.get("GOMP_OBJECT_DYNAMIC_FRICTION")
+        if object_static_friction is not None:
+            static_value = float(object_static_friction)
+            if static_value < 0.0:
+                raise ValueError("GOMP_OBJECT_STATIC_FRICTION must be non-negative")
+            self.object_friction_range = (static_value, static_value)
+        if object_dynamic_friction is not None:
+            dynamic_value = float(object_dynamic_friction)
+            if dynamic_value < 0.0:
+                raise ValueError("GOMP_OBJECT_DYNAMIC_FRICTION must be non-negative")
+            self.object_dynamic_friction_range = (dynamic_value, dynamic_value)
 
         table_usd = os.environ.get("GOMP_TABLE_USD")
         if table_usd:
@@ -557,6 +613,13 @@ class FrankaGOMPEnv(GOMPEnvCfg):
 
         # load object
         self._load_object()
+        self._load_kinematic_obstacle()
+        if self._obstacle_is_dynamic:
+            self.events.reset_obstacle = EventTermCfg(
+                func=mdp.reset_rigid_object_to_default,
+                mode="reset",
+                params={"asset_cfg": SceneEntityCfg("obstacle")},
+            )
 
 
 @configclass

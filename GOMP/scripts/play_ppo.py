@@ -57,6 +57,36 @@ parser.add_argument(
     help="Use the pre-trained checkpoint from Nucleus.",
 )
 parser.add_argument("--real-time", action="store_true", default=False, help="Run in real-time, if possible.")
+parser.add_argument(
+    "--trajectory_file",
+    type=str,
+    default=None,
+    help="JSON polyline used to move the object goal during inference without retraining.",
+)
+parser.add_argument(
+    "--trajectory_log",
+    type=str,
+    default=None,
+    help="Optional CSV path for actual object positions and moving trajectory targets.",
+)
+parser.add_argument(
+    "--trajectory_timeout_s",
+    type=float,
+    default=90.0,
+    help="Episode timeout used while following a trajectory.",
+)
+parser.add_argument(
+    "--trajectory_episodes",
+    type=int,
+    default=10,
+    help="Number of trajectory episodes to evaluate; a new route is generated after every reset.",
+)
+parser.add_argument(
+    "--trajectory_seed",
+    type=int,
+    default=None,
+    help="Override the random trajectory seed stored in the trajectory JSON.",
+)
 # append RSL-RL cli arguments
 cli_args.add_rsl_rl_args(parser)
 # append AppLauncher cli args
@@ -81,6 +111,7 @@ import os
 import time
 import torch
 from PIL import Image
+from pxr import Gf, UsdGeom
 
 os.environ.setdefault("NVDR_DEVICE", args_cli.nvdr_device)
 
@@ -106,6 +137,379 @@ from isaaclab_tasks.utils import get_checkpoint_path
 from isaaclab_tasks.utils.hydra import hydra_task_config
 
 # PLACEHOLDER: Extension template (do not remove this comment)
+
+
+class _PolylineTrajectoryController:
+    """Turn a fixed-goal policy into a per-episode polyline follower."""
+
+    def __init__(self, env, trajectory_file: str, log_file: str | None = None, seed: int | None = None):
+        self.env = env
+        self.device = env.device
+        self.dtype = env.obj_goal_state.dtype
+        self.num_envs = env.num_envs
+        self.step_count = 0
+
+        trajectory_path = Path(trajectory_file).expanduser().resolve()
+        with trajectory_path.open("r", encoding="utf-8") as stream:
+            cfg = json.load(stream)
+        if cfg.get("coordinate_frame", "environment_local") != "environment_local":
+            raise ValueError("Trajectory coordinate_frame must be 'environment_local'.")
+
+        bounds = cfg.get("green_box_bounds", {})
+        self.x_bounds = tuple(float(value) for value in bounds.get("x", [0.2, 0.8]))
+        self.y_bounds = tuple(float(value) for value in bounds.get("y", [0.3525, 0.6]))
+        if len(self.x_bounds) != 2 or len(self.y_bounds) != 2:
+            raise ValueError("green_box_bounds.x and .y must each contain [minimum, maximum].")
+
+        template = torch.as_tensor(cfg["waypoints_xy"], device=self.device, dtype=self.dtype)
+        self._validate_points(template)
+        self.points = template.unsqueeze(0).repeat(self.num_envs, 1, 1)
+
+        random_cfg = cfg.get("random_trajectory", {})
+        self.randomize_each_episode = bool(random_cfg.get("enabled", False))
+        self.random_waypoint_count = int(random_cfg.get("waypoint_count", template.shape[0]))
+        self.random_start_xy = tuple(float(value) for value in random_cfg.get("start_xy", template[0].tolist()))
+        self.random_goal_x_range = tuple(float(value) for value in random_cfg.get("goal_x_range", [0.66, 0.72]))
+        self.random_y_range = tuple(float(value) for value in random_cfg.get("waypoint_y_range", [0.43, 0.55]))
+        self.random_max_delta_y = float(random_cfg.get("max_delta_y_m", 0.04))
+        self.random_shape = str(random_cfg.get("shape", "random_walk"))
+        self.random_goal_y_range = tuple(
+            float(value) for value in random_cfg.get("goal_y_range", self.random_y_range)
+        )
+        self.random_arc_amplitude_range = tuple(
+            float(value) for value in random_cfg.get("arc_amplitude_range_m", [0.06, 0.08])
+        )
+        self.random_spiral_center = tuple(
+            float(value) for value in random_cfg.get("spiral_center_xy", [0.5, 0.48])
+        )
+        self.random_spiral_radius_x_range = tuple(
+            float(value) for value in random_cfg.get("spiral_radius_x_range_m", [0.2, 0.2])
+        )
+        self.random_spiral_radius_y_range = tuple(
+            float(value) for value in random_cfg.get("spiral_radius_y_range_m", [0.08, 0.10])
+        )
+        self.random_spiral_turns_range = tuple(
+            float(value) for value in random_cfg.get("spiral_turns_range", [1.25, 1.5])
+        )
+        self.projection_search_segments = max(2, int(random_cfg.get("projection_search_segments", 12)))
+        if self.random_waypoint_count < 2:
+            raise ValueError("random_trajectory.waypoint_count must be at least 2.")
+        if self.randomize_each_episode and self.random_waypoint_count != template.shape[0]:
+            self.points = torch.empty(
+                (self.num_envs, self.random_waypoint_count, 2),
+                device=self.device,
+                dtype=self.dtype,
+            )
+        if (
+            len(self.random_start_xy) != 2
+            or len(self.random_goal_x_range) != 2
+            or len(self.random_y_range) != 2
+            or len(self.random_goal_y_range) != 2
+            or len(self.random_arc_amplitude_range) != 2
+            or len(self.random_spiral_center) != 2
+            or len(self.random_spiral_radius_x_range) != 2
+            or len(self.random_spiral_radius_y_range) != 2
+            or len(self.random_spiral_turns_range) != 2
+        ):
+            raise ValueError("Random trajectory start and range settings must each contain two values.")
+        if self.random_shape not in {"random_walk", "arc", "spiral"}:
+            raise ValueError("random_trajectory.shape must be 'random_walk', 'arc', or 'spiral'.")
+        if self.random_shape == "arc" and self.random_arc_amplitude_range[0] <= 0.0:
+            raise ValueError("arc_amplitude_range_m must contain positive values.")
+        if self.random_shape == "spiral" and (
+            self.random_spiral_radius_x_range[0] <= 0.0
+            or self.random_spiral_radius_y_range[0] <= 0.0
+            or self.random_spiral_turns_range[0] <= 0.0
+        ):
+            raise ValueError("Spiral radii and turn counts must be positive.")
+        configured_seed = int(random_cfg.get("seed", 123))
+        self.random_seed = configured_seed if seed is None else seed
+        self.rng = np.random.default_rng(self.random_seed)
+
+        self.lookahead = float(cfg.get("lookahead_m", 0.07))
+        self.max_path_error = float(cfg.get("max_path_error_m", 0.12))
+        if self.lookahead <= 0.0:
+            raise ValueError("lookahead_m must be positive.")
+
+        self.progress = torch.zeros(self.num_envs, device=self.device, dtype=self.dtype)
+        self.episode_index = torch.zeros(self.num_envs, device=self.device, dtype=torch.long)
+        self.log_path = Path(log_file).expanduser().resolve() if log_file else None
+        self.log_rows: list[list[float | int]] = []
+        self.route_history: list[dict] = []
+        self._route_point_attrs = []
+        env.trajectory_mode = True
+        env.trajectory_final_active = torch.zeros(self.num_envs, device=self.device, dtype=torch.bool)
+
+        all_env_ids = torch.arange(self.num_envs, device=self.device)
+        if self.randomize_each_episode:
+            self._randomize_routes(all_env_ids)
+        else:
+            self._refresh_geometry()
+            self._record_routes(all_env_ids)
+        if cfg.get("visualize_preset_route", True):
+            self._create_preset_route_visualization(cfg)
+
+        mode = "random per episode" if self.randomize_each_episode else "fixed"
+        print(
+            f"[TRAJECTORY] loaded {self.points.shape[1]}-waypoint {mode} routes from {trajectory_path}; "
+            f"seed={self.random_seed}, lookahead={self.lookahead:.3f} m",
+            flush=True,
+        )
+
+    def _validate_points(self, points: torch.Tensor):
+        if points.ndim != 2 or points.shape[0] < 2 or points.shape[1] != 2:
+            raise ValueError("Trajectory waypoints_xy must have shape [N, 2] with N >= 2.")
+        if not torch.isfinite(points).all():
+            raise ValueError("Trajectory waypoints_xy contains a non-finite value.")
+        in_bounds = (
+            (points[:, 0] >= self.x_bounds[0])
+            & (points[:, 0] <= self.x_bounds[1])
+            & (points[:, 1] >= self.y_bounds[0])
+            & (points[:, 1] <= self.y_bounds[1])
+        )
+        if not torch.all(in_bounds):
+            bad_ids = torch.nonzero(~in_bounds, as_tuple=False).flatten().tolist()
+            raise ValueError(f"Trajectory waypoint(s) {bad_ids} are outside the green box.")
+
+    def _refresh_geometry(self):
+        # CuRobo SE(2) plans may contain consecutive waypoints with identical
+        # XY but different yaw.  The current trajectory controller updates
+        # only the XY target, so those orientation-only points would create a
+        # zero-length segment.  Drop duplicate XY points while retaining the
+        # complete positional path from the JSON file.
+        if self.points.shape[1] > 1:
+            xy_step = torch.linalg.vector_norm(self.points[0, 1:] - self.points[0, :-1], dim=1)
+            keep = torch.cat(
+                [torch.ones(1, dtype=torch.bool, device=self.device), xy_step > 1.0e-6], dim=0
+            )
+            self.points = self.points[:, keep]
+        self.segments = self.points[:, 1:] - self.points[:, :-1]
+        self.segment_lengths = torch.linalg.vector_norm(self.segments, dim=2)
+        if torch.any(self.segment_lengths <= 1.0e-6):
+            raise ValueError("Adjacent trajectory waypoints must be different.")
+        self.segment_length_sq = self.segment_lengths.square()
+        self.cumulative = torch.cat(
+            [
+                torch.zeros((self.num_envs, 1), device=self.device, dtype=self.dtype),
+                self.segment_lengths.cumsum(dim=1),
+            ],
+            dim=1,
+        )
+        self.total_length = self.cumulative[:, -1]
+
+    def _randomize_routes(self, env_ids: torch.Tensor):
+        for env_id in env_ids.detach().cpu().tolist():
+            if self.random_shape == "spiral":
+                interpolation = np.linspace(0.0, 1.0, self.random_waypoint_count)
+                radius_scale = 1.0 - interpolation
+                radius_x = self.rng.uniform(*self.random_spiral_radius_x_range)
+                radius_y = self.rng.uniform(*self.random_spiral_radius_y_range)
+                turns = self.rng.uniform(*self.random_spiral_turns_range)
+                direction = self.rng.choice((-1.0, 1.0))
+                angles = np.pi + direction * 2.0 * np.pi * turns * interpolation
+                xs = self.random_spiral_center[0] + radius_x * radius_scale * np.cos(angles)
+                ys = self.random_spiral_center[1] + radius_y * radius_scale * np.sin(angles)
+            elif self.random_shape == "arc":
+                goal_x = self.rng.uniform(*self.random_goal_x_range)
+                xs = np.linspace(self.random_start_xy[0], goal_x, self.random_waypoint_count)
+                goal_y = self.rng.uniform(*self.random_goal_y_range)
+                amplitude = self.rng.uniform(*self.random_arc_amplitude_range)
+                direction = self.rng.choice((-1.0, 1.0))
+                interpolation = np.linspace(0.0, 1.0, self.random_waypoint_count)
+                baseline_y = self.random_start_xy[1] + (goal_y - self.random_start_xy[1]) * interpolation
+                ys = baseline_y + direction * amplitude * np.sin(np.pi * interpolation)
+                if np.any(ys < self.random_y_range[0]) or np.any(ys > self.random_y_range[1]):
+                    raise ValueError(
+                        "Generated arc exceeds waypoint_y_range; reduce arc_amplitude_range_m "
+                        "or widen waypoint_y_range."
+                    )
+            else:
+                goal_x = self.rng.uniform(*self.random_goal_x_range)
+                xs = np.linspace(self.random_start_xy[0], goal_x, self.random_waypoint_count)
+                ys = np.empty(self.random_waypoint_count, dtype=np.float32)
+                ys[0] = self.random_start_xy[1]
+                for waypoint_id in range(1, self.random_waypoint_count):
+                    candidate = ys[waypoint_id - 1] + self.rng.uniform(
+                        -self.random_max_delta_y, self.random_max_delta_y
+                    )
+                    ys[waypoint_id] = np.clip(candidate, *self.random_y_range)
+            route = torch.as_tensor(np.column_stack((xs, ys)), device=self.device, dtype=self.dtype)
+            self._validate_points(route)
+            self.points[env_id] = route
+        self._refresh_geometry()
+        self._record_routes(env_ids)
+        self._update_preset_route_visualization(env_ids)
+
+    def _record_routes(self, env_ids: torch.Tensor):
+        for env_id in env_ids.detach().cpu().tolist():
+            route = self.points[env_id].detach().cpu().tolist()
+            self.route_history.append({
+                "episode": int(self.episode_index[env_id].item()) + 1,
+                "env_id": env_id,
+                "waypoints_xy": route,
+                "length_m": float(self.total_length[env_id].item()),
+            })
+            print(
+                f"[TRAJECTORY_ROUTE] env={env_id} episode={int(self.episode_index[env_id].item()) + 1} "
+                f"shape={self.random_shape} points={len(route)} "
+                f"start={route[0]} end={route[-1]} length={self.total_length[env_id].item():.3f}m",
+                flush=True,
+            )
+
+    def _create_preset_route_visualization(self, cfg: dict):
+        """Create the red route curves; their points are replaced after each reset."""
+        color = cfg.get("route_color_rgb", [1.0, 0.0, 0.0])
+        if len(color) != 3:
+            raise ValueError("route_color_rgb must contain three values.")
+        width = float(cfg.get("route_width_m", 0.012))
+        self.route_height = self.env.table_height + float(cfg.get("route_height_offset_m", 0.035))
+        if width <= 0.0:
+            raise ValueError("route_width_m must be positive.")
+
+        for env_id in range(self.num_envs):
+            curve = UsdGeom.BasisCurves.Define(
+                self.env.scene.stage,
+                f"/Visuals/GOMPPresetTrajectory/env_{env_id}",
+            )
+            curve.CreateTypeAttr(UsdGeom.Tokens.linear)
+            curve.CreateWrapAttr(UsdGeom.Tokens.nonperiodic)
+            curve.CreateCurveVertexCountsAttr([self.points.shape[1]])
+            self._route_point_attrs.append(curve.CreatePointsAttr())
+            curve.CreateWidthsAttr([width])
+            curve.SetWidthsInterpolation(UsdGeom.Tokens.constant)
+            curve.CreateDisplayColorPrimvar(UsdGeom.Tokens.constant).Set(
+                [Gf.Vec3f(float(color[0]), float(color[1]), float(color[2]))]
+            )
+        self._update_preset_route_visualization(torch.arange(self.num_envs, device=self.device))
+        print(
+            f"[TRAJECTORY] visualizing per-episode preset route in RGB={tuple(color)} "
+            f"with width={width:.3f} m",
+            flush=True,
+        )
+
+    def _update_preset_route_visualization(self, env_ids: torch.Tensor):
+        if not self._route_point_attrs:
+            return
+        origins = self.env.scene.env_origins[env_ids].detach().cpu().tolist()
+        routes = self.points[env_ids].detach().cpu().tolist()
+        for env_id, origin, route in zip(env_ids.detach().cpu().tolist(), origins, routes):
+            points = [
+                Gf.Vec3f(origin[0] + xy[0], origin[1] + xy[1], origin[2] + self.route_height)
+                for xy in route
+            ]
+            self._route_point_attrs[env_id].Set(points)
+
+    def reset(self, env_ids: torch.Tensor):
+        self.progress[env_ids] = 0.0
+        self.env.trajectory_final_active[env_ids] = False
+        self.episode_index[env_ids] += 1
+        if self.randomize_each_episode:
+            self._randomize_routes(env_ids)
+        else:
+            self._record_routes(env_ids)
+
+    def update_target_and_observation(self, obs):
+        object_pos = self.env.scene["object"].data.root_pos_w - self.env.scene.env_origins
+        object_xy = object_pos[:, :2]
+        env_ids = torch.arange(self.num_envs, device=self.device)
+
+        relative = object_xy[:, None, :] - self.points[:, :-1, :]
+        ratios = (relative * self.segments).sum(dim=-1) / self.segment_length_sq
+        ratios = ratios.clamp(0.0, 1.0)
+        projections = self.points[:, :-1, :] + ratios[:, :, None] * self.segments
+        distance_sq = (object_xy[:, None, :] - projections).square().sum(dim=-1)
+        current_segment = torch.searchsorted(
+            self.cumulative[:, 1:].contiguous(), self.progress.unsqueeze(1), right=False
+        ).squeeze(1)
+        segment_ids = torch.arange(self.segments.shape[1], device=self.device).unsqueeze(0)
+        local_segments = (
+            (segment_ids >= (current_segment - 2).unsqueeze(1))
+            & (segment_ids <= (current_segment + self.projection_search_segments).unsqueeze(1))
+        )
+        distance_sq = torch.where(local_segments, distance_sq, torch.full_like(distance_sq, float("inf")))
+        nearest_segment = distance_sq.argmin(dim=1)
+        projected_progress = (
+            self.cumulative[env_ids, nearest_segment]
+            + ratios[env_ids, nearest_segment] * self.segment_lengths[env_ids, nearest_segment]
+        )
+        self.progress = torch.maximum(self.progress, projected_progress)
+
+        target_progress = torch.minimum(self.progress + self.lookahead, self.total_length)
+        target_segment = torch.searchsorted(
+            self.cumulative[:, 1:].contiguous(), target_progress.unsqueeze(1), right=False
+        ).squeeze(1)
+        target_segment = target_segment.clamp_max(self.segments.shape[1] - 1)
+        target_ratio = (
+            (target_progress - self.cumulative[env_ids, target_segment])
+            / self.segment_lengths[env_ids, target_segment]
+        ).clamp(0.0, 1.0)
+        target_xy = (
+            self.points[env_ids, target_segment]
+            + target_ratio[:, None] * self.segments[env_ids, target_segment]
+        )
+
+        final_active = target_progress >= self.total_length - 1.0e-6
+        self.env.trajectory_final_active.copy_(final_active)
+        self.env.obj_goal_state[:, :2].copy_(target_xy)
+        try:
+            obs["object_state"]["object_init_position"].copy_(target_xy - object_xy)
+        except (KeyError, TypeError, AttributeError) as exc:
+            raise RuntimeError(
+                "Cannot update policy observation 'object_state/object_init_position' for trajectory mode."
+            ) from exc
+
+        if getattr(self.env, "visualize_target_position", False) and self.step_count % 10 == 0:
+            self.env._update_target_position_visualization(env_ids)
+
+        cross_track_error = distance_sq[env_ids, nearest_segment].sqrt()
+        if self.step_count % 50 == 0:
+            print(
+                f"[TRAJECTORY] step={self.step_count} episode={self.episode_index[0].item() + 1} "
+                f"object=({object_xy[0, 0].item():.3f},{object_xy[0, 1].item():.3f}) "
+                f"target=({target_xy[0, 0].item():.3f},{target_xy[0, 1].item():.3f}) "
+                f"progress={(self.progress[0] / self.total_length[0]).item() * 100.0:.1f}% "
+                f"path_error={cross_track_error[0].item():.3f} m",
+                flush=True,
+            )
+        for env_id in range(self.num_envs):
+            self.log_rows.append([
+                self.step_count,
+                int(self.episode_index[env_id].item()) + 1,
+                env_id,
+                float(object_xy[env_id, 0].item()),
+                float(object_xy[env_id, 1].item()),
+                float(target_xy[env_id, 0].item()),
+                float(target_xy[env_id, 1].item()),
+                float(self.progress[env_id].item()),
+                float((self.progress[env_id] / self.total_length[env_id]).item()),
+                float(cross_track_error[env_id].item()),
+                int(final_active[env_id].item()),
+                int(cross_track_error[env_id].item() > self.max_path_error),
+            ])
+        self.step_count += 1
+
+    def write_log(self):
+        if self.log_path is None:
+            return
+        self.log_path.parent.mkdir(parents=True, exist_ok=True)
+        with self.log_path.open("w", encoding="utf-8", newline="") as stream:
+            writer = csv.writer(stream)
+            writer.writerow([
+                "step", "episode", "env_id", "object_x", "object_y", "target_x", "target_y",
+                "progress_m", "progress_ratio", "cross_track_error_m", "final_target_active",
+                "outside_path_tolerance",
+            ])
+            writer.writerows(self.log_rows)
+        routes_path = self.log_path.with_suffix(".routes.json")
+        with routes_path.open("w", encoding="utf-8") as stream:
+            json.dump(
+                {"random_seed": self.random_seed, "routes": self.route_history},
+                stream,
+                ensure_ascii=False,
+                indent=2,
+            )
+        print(f"[TRAJECTORY] wrote trajectory log: {self.log_path}", flush=True)
+        print(f"[TRAJECTORY] wrote generated routes: {routes_path}", flush=True)
 
 
 def _as_hwc_uint8(frame) -> np.ndarray:
@@ -196,6 +600,16 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
     # note: certain randomizations occur in the environment initialization so we set the seed here
     env_cfg.seed = agent_cfg.seed
     env_cfg.sim.device = args_cli.device if args_cli.device is not None else env_cfg.sim.device
+    if args_cli.trajectory_file:
+        if args_cli.trajectory_timeout_s <= 0.0:
+            raise ValueError("--trajectory_timeout_s must be positive.")
+        if args_cli.trajectory_episodes <= 0:
+            raise ValueError("--trajectory_episodes must be positive.")
+        env_cfg.episode_length_s = args_cli.trajectory_timeout_s
+        pose_range = dict(env_cfg.events.reset_object_init_pose.params["pose_range"])
+        pose_range["x"] = (0.0, 0.0)
+        pose_range["y"] = (0.0, 0.0)
+        env_cfg.events.reset_object_init_pose.params["pose_range"] = pose_range
 
     # specify directory for logging experiments
     log_root_path = os.path.join("logs", "rsl_rl", agent_cfg.experiment_name)
@@ -302,6 +716,14 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
     # reset environment once before play. Without this, assets stay at their spawn defaults
     # instead of the task-specific reset state computed after loading object geometry.
     obs, _ = env.reset()
+    trajectory_controller = None
+    if args_cli.trajectory_file:
+        trajectory_controller = _PolylineTrajectoryController(
+            env.unwrapped,
+            args_cli.trajectory_file,
+            args_cli.trajectory_log,
+            args_cli.trajectory_seed,
+        )
     if should_reset_hidden_state:
         policy_nn.reset()
 
@@ -309,9 +731,15 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
     debug_actions = os.environ.get("GOMP_DEBUG_ACTIONS", "0") == "1"
     debug_every = max(1, int(os.environ.get("GOMP_DEBUG_EVERY", "100")))
     print_episode_results = os.environ.get("GOMP_PRINT_EPISODE_RESULTS", "1") == "1"
+    test_time = args_cli.trajectory_episodes if trajectory_controller is not None else 50
+    if args_cli.video and not exit_after_video:
+        print(
+            f"[BIMANUAL_PLAY] recording the first {args_cli.video_length} steps, "
+            f"then continuing evaluation until all environments finish {test_time} episodes",
+            flush=True,
+        )
     debug_step = 0
     debug_initial_joint_pos = None
-    test_time = 50
     sucess_buffer = torch.zeros(env.num_envs, dtype=torch.long, device=env.device)
     total_buffer = torch.zeros(env.num_envs, dtype=torch.long, device=env.device)
     success_time_buffer = torch.zeros((env.num_envs, test_time), dtype=torch.float32, device=env.device)
@@ -324,6 +752,8 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
         start_time = time.time()
         # run everything in inference mode
         with torch.inference_mode():
+            if trajectory_controller is not None:
+                trajectory_controller.update_target_and_observation(obs)
             # agent stepping
             actions = policy(obs)
             if isinstance(actions, tuple):
@@ -400,6 +830,17 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
                 sucess_buffer[count_mask] += success_env[count_mask].to(dtype=sucess_buffer.dtype)
                 episode_step_buffer[done_mask] = 0
                 episode_start_d_buffer[done_mask] = 0.0
+                if trajectory_controller is not None:
+                    continuing_done = done_mask & (total_buffer < test_time)
+                    if torch.any(continuing_done):
+                        trajectory_controller.reset(
+                            torch.nonzero(continuing_done, as_tuple=False).flatten()
+                        )
+                if record_env_videos:
+                    frames = _extract_sensor_rgb_frames(
+                        env.unwrapped, args_cli.record_env_videos_sensor, env.num_envs
+                    )
+                    env_video_recorder.write(frames, count_mask.detach().cpu().numpy())
                 if record_env_images:
                     frames = _extract_sensor_rgb_frames(env.unwrapped, record_sensor_name, env.num_envs)
                     if len(frames) != env.num_envs:
@@ -445,6 +886,33 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
         sleep_time = dt - (time.time() - start_time)
         if args_cli.real_time and sleep_time > 0:
             time.sleep(sleep_time)
+
+    if trajectory_controller is not None:
+        trajectory_controller.write_log()
+
+    if record_env_results:
+        if env_video_recorder is not None:
+            env_video_recorder.close()
+        assert result_output_dir is not None
+        result_output_dir.mkdir(parents=True, exist_ok=True)
+        summary_path = result_output_dir / "success_summary.csv"
+        with summary_path.open("w", encoding="utf-8", newline="") as stream:
+            writer = csv.writer(stream)
+            writer.writerow(["env_id", "object_id", "success", "total", "success_rate", "frames", "video"])
+            for env_id, object_id in enumerate(record_object_ids):
+                success_count = int(sucess_buffer[env_id].item())
+                episode_count = int(total_buffer[env_id].item())
+                success_rate = success_count / episode_count if episode_count else 0.0
+                writer.writerow([
+                    env_id,
+                    object_id,
+                    success_count,
+                    episode_count,
+                    f"{success_rate:.6f}",
+                    env_video_recorder.frame_counts[env_id] if env_video_recorder is not None else 0,
+                    env_video_recorder.paths[env_id].name if env_video_recorder is not None else "",
+                ])
+        print(f"[INFO] Per-environment success summary: {summary_path}", flush=True)
 
     # close the simulator
     env.close()

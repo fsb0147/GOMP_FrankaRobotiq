@@ -60,6 +60,14 @@ def object_manip_success_auto(
         pos_distance = torch.zeros_like(pos_distance)
     is_success = (pos_distance < pos_threshold) & (ori_distance < ori_threshold)
 
+    # Receding targets in inference-only trajectory mode are navigation hints.
+    # Reaching an intermediate target must not reset the episode.
+    if getattr(env, "trajectory_mode", False):
+        final_active = getattr(env, "trajectory_final_active", None)
+        if final_active is None:
+            raise AttributeError("trajectory_mode requires env.trajectory_final_active")
+        is_success = torch.logical_and(is_success, final_active)
+
     if stable_velocity:
         object_lin_vel = object.data.root_lin_vel_w  # (num_envs, 3)
         object_ang_vel = object.data.root_ang_vel_w  # (num_envs, 3)
