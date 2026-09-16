@@ -141,13 +141,13 @@
     },
     {
         "id": 15,
-        "usd_path": "/home/shubao/OM/Mesh/isaaclab_il/49/isaaclab_il_mesh_49/isaaclab_il_mesh_49_test.usd",
+        "usd_path": "/home/shubao/OM/Mesh/isaaclab_il/49/isaaclab_il_mesh_49/gomp_isaaclab_il_mesh_49.usd",
         "scale": [
             1.0,
             1.0,
             1.0
         ],
-        "source_usd_path": "/home/shubao/OM/Mesh/isaaclab_il/49/isaaclab_il_mesh_49/isaaclab_il_mesh_49_test.usd"
+        "source_usd_path": "/home/shubao/OM/Mesh/isaaclab_il/49/isaaclab_il_mesh_49/gomp_isaaclab_il_mesh_49.usd"
     },
     {
         "id": 16,
