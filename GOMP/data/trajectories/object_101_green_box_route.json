@@ -1,0 +1,33 @@
+{
+  "description": "Object 101 per-episode random planar spiral; every segment stays inside the green operating box.",
+  "coordinate_frame": "environment_local",
+  "green_box_bounds": {
+    "x": [0.2, 0.8],
+    "y": [0.3525, 0.6]
+  },
+  "lookahead_m": 0.07,
+  "max_path_error_m": 0.12,
+  "visualize_preset_route": true,
+  "route_color_rgb": [1.0, 0.0, 0.0],
+  "route_width_m": 0.012,
+  "route_height_offset_m": 0.035,
+  "random_trajectory": {
+    "enabled": true,
+    "seed": 123,
+    "shape": "spiral",
+    "waypoint_count": 64,
+    "spiral_center_xy": [0.50, 0.48],
+    "spiral_radius_x_range_m": [0.20, 0.20],
+    "spiral_radius_y_range_m": [0.08, 0.10],
+    "spiral_turns_range": [1.25, 1.50],
+    "projection_search_segments": 12
+  },
+  "waypoints_xy": [
+    [0.30, 0.45],
+    [0.38, 0.45],
+    [0.46, 0.48],
+    [0.54, 0.53],
+    [0.62, 0.55],
+    [0.70, 0.52]
+  ]
+}

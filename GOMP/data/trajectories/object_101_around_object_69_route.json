@@ -1,0 +1,23 @@
+{
+  "description": "Object 101 follows a fixed route from the requested start to the requested goal, detouring on the +Y side of fixed object 69.",
+  "coordinate_frame": "environment_local",
+  "green_box_bounds": {
+    "x": [0.2, 0.8],
+    "y": [0.3525, 0.6]
+  },
+  "lookahead_m": 0.07,
+  "max_path_error_m": 0.12,
+  "visualize_preset_route": true,
+  "route_color_rgb": [1.0, 0.0, 0.0],
+  "route_width_m": 0.012,
+  "route_height_offset_m": 0.035,
+  "random_trajectory": {
+    "enabled": false
+  },
+  "waypoints_xy": [
+    [0.29793, 0.42140],
+    [0.40500, 0.55000],
+    [0.56000, 0.55000],
+    [0.67121, 0.44730]
+  ]
+}
