@@ -569,6 +569,11 @@ class FrankaGOMPEnv(GOMPEnvCfg):
         # post init of parent
         super().__post_init__()
 
+        fixed_roll_deg = os.environ.get("GOMP_FIXED_ROLL_DEG")
+        if fixed_roll_deg is not None:
+            fixed_roll = float(fixed_roll_deg) * math.pi / 180.0
+            self.events.reset_object_init_pose.params["roll_choices"] = (fixed_roll,)
+
         # Optional inference-time override for the task object's material.
         # Keeping these as one-point ranges preserves the existing material
         # bucket/reset path while making every sampled value deterministic.
