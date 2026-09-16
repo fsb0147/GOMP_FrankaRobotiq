@@ -96,6 +96,19 @@ def reset_friction(
     env._randomize_material_properties(env_ids)  # type: ignore
 
 
+def reset_rigid_object_to_default(
+        env: GOMPRLEnv,
+        env_ids: torch.Tensor,
+        asset_cfg: SceneEntityCfg = SceneEntityCfg("obstacle"),
+):
+    """Restore a non-task rigid object to its configured pose and zero velocity."""
+    asset: RigidObject = env.scene[asset_cfg.name]
+    default_root_state = asset.data.default_root_state[env_ids].clone()
+    default_root_state[:, :3] += env.scene.env_origins[env_ids]
+    asset.write_root_pose_to_sim(default_root_state[:, :7], env_ids=env_ids)
+    asset.write_root_velocity_to_sim(default_root_state[:, 7:], env_ids=env_ids)
+
+
 def reset_object_target_state(
         env: GOMPRLEnv,
         env_ids: torch.Tensor,
