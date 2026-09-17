@@ -440,6 +440,48 @@ class _PolylineTrajectoryController:
                 [Gf.Vec3f(float(color[0]), float(color[1]), float(color[2]))]
             )
         self._update_preset_route_visualization(torch.arange(self.num_envs, device=self.device))
+
+        control_points = cfg.get("spline_control_points_xy")
+        if control_points is not None:
+            if not isinstance(control_points, list) or len(control_points) < 2:
+                raise ValueError("spline_control_points_xy must contain at least two XY points.")
+            control_points = [[float(xy[0]), float(xy[1])] for xy in control_points]
+            control_color = cfg.get("control_point_color_rgb", [0.1, 0.8, 1.0])
+            control_width = float(cfg.get("control_polygon_width_m", 0.005))
+            point_size = float(cfg.get("control_point_size_m", 0.035))
+            origins = self.env.scene.env_origins.detach().cpu().tolist()
+            for env_id, origin in enumerate(origins):
+                points = [
+                    Gf.Vec3f(origin[0] + xy[0], origin[1] + xy[1], origin[2] + self.route_height + 0.005)
+                    for xy in control_points
+                ]
+                polygon = UsdGeom.BasisCurves.Define(
+                    self.env.scene.stage,
+                    f"/Visuals/GOMPSplineControls/env_{env_id}/polygon",
+                )
+                polygon.CreateTypeAttr(UsdGeom.Tokens.linear)
+                polygon.CreateWrapAttr(UsdGeom.Tokens.nonperiodic)
+                polygon.CreateCurveVertexCountsAttr([len(points)])
+                polygon.CreatePointsAttr(points)
+                polygon.CreateWidthsAttr([control_width])
+                polygon.SetWidthsInterpolation(UsdGeom.Tokens.constant)
+                polygon.CreateDisplayColorPrimvar(UsdGeom.Tokens.constant).Set(
+                    [Gf.Vec3f(*[float(value) for value in control_color])]
+                )
+                markers = UsdGeom.Points.Define(
+                    self.env.scene.stage,
+                    f"/Visuals/GOMPSplineControls/env_{env_id}/points",
+                )
+                markers.CreatePointsAttr(points)
+                markers.CreateWidthsAttr([point_size] * len(points))
+                markers.CreateDisplayColorPrimvar(UsdGeom.Tokens.constant).Set(
+                    [Gf.Vec3f(*[float(value) for value in control_color])]
+                )
+            print(
+                f"[TRAJECTORY] visualizing {len(control_points)} spline control points "
+                f"and their control polygon in RGB={tuple(control_color)}",
+                flush=True,
+            )
         print(
             f"[TRAJECTORY] visualizing per-episode preset route in RGB={tuple(color)} "
             f"with width={width:.3f} m",

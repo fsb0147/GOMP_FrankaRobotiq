@@ -22,6 +22,7 @@ from isaaclab.markers.config import FRAME_MARKER_CFG  # isort: skip
 from isaaclab_assets.robots.franka import FRANKA_PANDA_CFG, FRANKA_PANDA_HIGH_PD_CFG  # isort: skip
 from dataclasses import MISSING
 from isaaclab.managers.action_manager import ActionTerm
+from isaaclab.managers import EventTermCfg, SceneEntityCfg
 
 from lib.tasks import mdp
 from lib.tasks.gomp_env_cfg import GOMPEnvCfg, GOMPUnseenEnvCfg, GOMPActionCurriEnvCfg
