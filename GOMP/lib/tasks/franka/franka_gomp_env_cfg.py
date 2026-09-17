@@ -45,6 +45,16 @@ def _env_vec3(name: str, default: list[float]) -> list[float]:
     return values
 
 
+def _env_vec4(name: str, default: list[float]) -> list[float]:
+    raw_value = os.environ.get(name)
+    if raw_value is None:
+        return default
+    values = [float(value.strip()) for value in raw_value.split(",")]
+    if len(values) != 4:
+        raise ValueError(f"{name} must be four comma-separated values, got: {raw_value}")
+    return values
+
+
 def _robotiq_closed_position_rad() -> float:
     raw_rad = os.environ.get("GOMP_ROBOTIQ_CLOSED_POS_RAD")
     if raw_rad is not None:
