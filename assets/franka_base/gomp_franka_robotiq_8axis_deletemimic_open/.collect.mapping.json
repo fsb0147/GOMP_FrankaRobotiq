@@ -1,0 +1,95 @@
+{
+    "version": "1.0",
+    "file_records": [
+        {
+            "source_url": "C:/Users/Administrator/Desktop/gomp_franka/SubUSDs/textures/Logo_Textures_Albedo.png",
+            "source_hash": "4a29241beb501c521f07d8c5064c68f3d5a62e34",
+            "target_url": "./SubUSDs/textures/Logo_Textures_Albedo.png",
+            "target_hash": "4a29241beb501c521f07d8c5064c68f3d5a62e34"
+        },
+        {
+            "source_url": "C:/Users/Administrator/Desktop/gomp_franka/SubUSDs/textures/Logo_Textures_Metallic.png",
+            "source_hash": "38356de055b0336b67c30e09a816d58f7cda09db",
+            "target_url": "./SubUSDs/textures/Logo_Textures_Metallic.png",
+            "target_hash": "38356de055b0336b67c30e09a816d58f7cda09db"
+        },
+        {
+            "source_url": "C:/Users/Administrator/Desktop/gomp_franka/SubUSDs/textures/Logo_Textures_Opacity.png",
+            "source_hash": "724ef69165aed7131e9ddefe79f14b65d4033fdb",
+            "target_url": "./SubUSDs/textures/Logo_Textures_Opacity.png",
+            "target_hash": "724ef69165aed7131e9ddefe79f14b65d4033fdb"
+        },
+        {
+            "source_url": "C:/Users/Administrator/Desktop/gomp_franka/SubUSDs/textures/Logo_Textures_roughness.png",
+            "source_hash": "260eb84646ca98a3cd92336834152eec9bae7be8",
+            "target_url": "./SubUSDs/textures/Logo_Textures_roughness.png",
+            "target_hash": "260eb84646ca98a3cd92336834152eec9bae7be8"
+        },
+        {
+            "source_url": "C:/Users/Administrator/Desktop/gomp_franka/SubUSDs/textures/normal.png",
+            "source_hash": "ff9f81d1acd70ac12bc5cbeeaa4e531509f95a73",
+            "target_url": "./SubUSDs/textures/normal.png",
+            "target_hash": "ff9f81d1acd70ac12bc5cbeeaa4e531509f95a73"
+        },
+        {
+            "source_url": "C:/Users/Administrator/Desktop/gomp_franka/SubUSDs/materials/wall_2.mdl",
+            "source_hash": "dbcefd2f3f603c51df4be128620ad0f56f7b5e29",
+            "target_url": "./SubUSDs/materials/wall_2.mdl",
+            "target_hash": "02490f8b5ad998f06848e052492eb2f5b8a1c9bb"
+        },
+        {
+            "source_url": "C:/Users/Administrator/Desktop/gomp_franka/SubUSDs/materials/windows_1.mdl",
+            "source_hash": "e38ebc3af33b967b2b15bdd107ebec178c0e4d9e",
+            "target_url": "./SubUSDs/materials/windows_1.mdl",
+            "target_hash": "a197fbb66d1c8e5a7a4bd7d6495d428642511b23"
+        },
+        {
+            "source_url": "C:/Users/Administrator/Desktop/gomp_franka/SubUSDs/materials/wood_14.mdl",
+            "source_hash": "6686219caa510cafa2ded433da886b50595b1ee5",
+            "target_url": "./SubUSDs/materials/wood_14.mdl",
+            "target_hash": "fc17a01834a030cd71909ed8c8d8a25dcaf0e852"
+        },
+        {
+            "source_url": "C:/Users/Administrator/Desktop/gomp_franka/SubUSDs/textures/wood_14_wood_white.jpg",
+            "source_hash": "7658a9b0e0a601af307f2ba2f6e7b13bb328e928",
+            "target_url": "./SubUSDs/textures/wood_14_wood_white.jpg",
+            "target_hash": "7658a9b0e0a601af307f2ba2f6e7b13bb328e928"
+        },
+        {
+            "source_url": "C:/Users/Administrator/Desktop/gomp_franka/SubUSDs/textures/wall_2_wall_2.jpg",
+            "source_hash": "78431511fdd26455b3685456b3e4e46ac5c9f4b9",
+            "target_url": "./SubUSDs/textures/wall_2_wall_2.jpg",
+            "target_hash": "78431511fdd26455b3685456b3e4e46ac5c9f4b9"
+        },
+        {
+            "source_url": "C:/Users/Administrator/Desktop/gomp_franka/SubUSDs/textures/windows_1_shrcaefc_8K_Albedo.jpg",
+            "source_hash": "6e42008310df7341370228019cfa001b4d707052",
+            "target_url": "./SubUSDs/textures/windows_1_shrcaefc_8K_Albedo.jpg",
+            "target_hash": "6e42008310df7341370228019cfa001b4d707052"
+        },
+        {
+            "source_url": "C:/Users/Administrator/Desktop/gomp_franka/SubUSDs/textures/wall_2_wall_nomal.jpeg",
+            "source_hash": "ad65f1c4b13db8a756db79c49d66e48f8194180a",
+            "target_url": "./SubUSDs/textures/wall_2_wall_nomal.jpeg",
+            "target_hash": "ad65f1c4b13db8a756db79c49d66e48f8194180a"
+        },
+        {
+            "source_url": "C:/Users/Administrator/Desktop/gomp_franka/SubUSDs/textures/windows_1_shrcaefc_8K_Roughness.jpg",
+            "source_hash": "77b5c74e1d93075e989a57993823d804b318f1bf",
+            "target_url": "./SubUSDs/textures/windows_1_shrcaefc_8K_Roughness.jpg",
+            "target_hash": "77b5c74e1d93075e989a57993823d804b318f1bf"
+        },
+        {
+            "source_url": "C:/Users/Administrator/Desktop/gomp_franka/SubUSDs/textures/windows_1_shrcaefc_8K_Metalness.jpg",
+            "source_hash": "f18fde9932468792f4529d3c66dc024a08e8aef1",
+            "target_url": "./SubUSDs/textures/windows_1_shrcaefc_8K_Metalness.jpg",
+            "target_hash": "f18fde9932468792f4529d3c66dc024a08e8aef1"
+        },
+        {
+            "source_url": "C:/Users/Administrator/Desktop/gomp_franka/SubUSDs/textures/windows_1_shrcaefc_8K_Normal.jpg",
+            "source_hash": "5bd2edeb9a0f10d294a83548a71151630c1c9ab5",
+            "target_url": "./SubUSDs/textures/windows_1_shrcaefc_8K_Normal.jpg",
+            "target_hash": "5bd2edeb9a0f10d294a83548a71151630c1c9ab5"
+        }
+    ]
+}
