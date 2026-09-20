@@ -1,0 +1,11 @@
+加载Franka的坐标是0点。在Franka的里面做了一个/World/franka/panda_hand/tool_center，其中tool_center是作为一个空物体使用的，作为夹抓的末端。
+
+
+名字为 lab_table的USD：   加载这个USD的桌面和位置，是跟实验室一样的，桌面要比franka的底座高一点。 加载物体放到桌面的时候，Z轴为0.116就加载到桌面上了。
+
+名字为lab_table_zero的USD：  加载这个USD的桌面和位置，是桌面在0点。因为很多论文都是桌面在0点的，可以做一些论文复现使用。加载物体放到桌面的时候，直接放到Z轴是0的位置就好了。X轴大概是0.5  Y轴0  Z轴0  就能放到比较好的抓取位置。
+
+桌面上的物体都在Mesh里面。
+
+Franka机械臂上的相机路径在/World/franka/Robotiq_2F_85_edit/Robotiq_2F_85/base_link/Realsense_arm/Camera
+

@@ -1,0 +1,707 @@
+{
+    "version": "1.0",
+    "file_records": [
+        {
+            "source_url": "/home/shubao/share/lab_scene/Mesh/camera.png",
+            "source_hash": "bf00fd528f9e4d5d1b073fc5c8fdc07f9ae2b46e",
+            "target_url": "./SubUSDs/textures/camera.png",
+            "target_hash": "4abedc030348663425020136bb58f97af4240a23"
+        },
+        {
+            "source_url": "/home/shubao/share/Franka/base/title.jpg",
+            "source_hash": "26265c775c80a5f4f3bf7a8aabfca10e0cf1d863",
+            "target_url": "./SubUSDs/textures/title.jpg",
+            "target_hash": "af893cdf5f9d0c4b5e31d4f42eeef2e49fe6e706"
+        },
+        {
+            "source_url": "/home/shubao/OM/Materials_Pbr/wall/wall_2/wall_2.mdl",
+            "source_hash": "e367976cab6f2ade5aa3ee511a718374311af1e4",
+            "target_url": "./SubUSDs/materials/wall_2.mdl",
+            "target_hash": "f14864887a6997254129d70ebf0d284d76069900"
+        },
+        {
+            "source_url": "/home/shubao/OM/Materials_Pbr/windows/windows_1/windows_1.mdl",
+            "source_hash": "bf2d1a092892446687843c443b6170e0c7f4e80d",
+            "target_url": "./SubUSDs/materials/windows_1.mdl",
+            "target_hash": "58852dd6342dda548b6c25a5c66254c2d899ef11"
+        },
+        {
+            "source_url": "/home/shubao/OM/Materials_Pbr/wood/wood_14/wood_14.mdl",
+            "source_hash": "e5b7f12722c2e229e57e4114b443a11d834b4c10",
+            "target_url": "./SubUSDs/materials/wood_14.mdl",
+            "target_hash": "6657764b58a37cad2ef01fe38d6f3a9eb1febbbe"
+        },
+        {
+            "source_url": "/home/shubao/OM/Mesh/isaaclab_il/49/isaaclab_il_mesh_49/SubUSDs/textures/BeverageBox_Diffuse.JPG",
+            "source_hash": "014b00a6441ae68cd695dbbab3cb746203f780c5",
+            "target_url": "./SubUSDs/textures/BeverageBox_Diffuse.JPG",
+            "target_hash": "1a09f2fbcc7c6f23af1e2703a5a92a2367eda838"
+        },
+        {
+            "source_url": "/home/shubao/OM/Mesh/isaaclab_il/49/isaaclab_il_mesh_49/SubUSDs/textures/BeverageBox_Normal.JPG",
+            "source_hash": "0e98a42d72adced62dd10f3be3a38538fff6dd60",
+            "target_url": "./SubUSDs/textures/BeverageBox_Normal.JPG",
+            "target_hash": "a72bdb91da32a10b654dc5031bfc259c769d7541"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/58/isaaclab_il_mesh_58/SubUSDs/textures/M_Metallic.png",
+            "source_hash": "1e2a6724b8eaca0edbac613b73e01d8d8493a43c",
+            "target_url": "./SubUSDs/textures/M_Metallic.png",
+            "target_hash": "f89642dfed76d49bff16384dd2717217e2eab060"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/58/isaaclab_il_mesh_58/SubUSDs/textures/M_Normal.png",
+            "source_hash": "883346edd1865c1233c7d0b0ed324d1f676a0138",
+            "target_url": "./SubUSDs/textures/M_Normal.png",
+            "target_hash": "42152291e747fc718e8ad111f35f0a7efa923eec"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/58/isaaclab_il_mesh_58/SubUSDs/textures/Monitor_M_AO.png",
+            "source_hash": "322c5a8600887d49259db432f22c40b43bf0a910",
+            "target_url": "./SubUSDs/textures/Monitor_M_AO.png",
+            "target_hash": "abff0298781dfbe0fe4df566c6594daadfd8250a"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/58/isaaclab_il_mesh_58/SubUSDs/textures/Monitor_M_BaseColor.png",
+            "source_hash": "daddebc26d03ac46fd87b8a6aa204875779abd8e",
+            "target_url": "./SubUSDs/textures/Monitor_M_BaseColor.png",
+            "target_hash": "43c86ac57fa655201d593ca3c0ec0522a4c94837"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/58/isaaclab_il_mesh_58/SubUSDs/textures/Monitor_M_Roughness.png",
+            "source_hash": "b38744e91220182e9bacc04a4c734afe228437c1",
+            "target_url": "./SubUSDs/textures/Monitor_M_Roughness.png",
+            "target_hash": "a46c7ee622027877a78ddc75e8420f66c578ef37"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/71/isaaclab_il_mesh_71/SubUSDs/textures/map.png",
+            "source_hash": "735ba3ff7d97cd3f294e0527a5f765fb50c2dd55",
+            "target_url": "./SubUSDs/textures/map.png",
+            "target_hash": "e7e14e9dd77653d04a0a97e79b9065b76c4c91b3"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/61/isaaclab_il_mesh_61/SubUSDs/textures/Wire_BaseColor.png",
+            "source_hash": "74d216f95c975d3eb9389ad52aeebc0733719d62",
+            "target_url": "./SubUSDs/textures/Wire_BaseColor.png",
+            "target_hash": "7da606068e85fa0b62baae32311a1b85b3014bac"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/61/isaaclab_il_mesh_61/SubUSDs/textures/Wire_Metallic.png",
+            "source_hash": "3c47686f1c849ccff78969c4368fc6134d556ad0",
+            "target_url": "./SubUSDs/textures/Wire_Metallic.png",
+            "target_hash": "5beecf9ebbd3cd73ea07d20434d1e73c84411861"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/61/isaaclab_il_mesh_61/SubUSDs/textures/Wire_Normal.png",
+            "source_hash": "3efa4d94622b331508d5cbc468bdcbcd12c82a8c",
+            "target_url": "./SubUSDs/textures/Wire_Normal.png",
+            "target_hash": "8349896443b1d1a13b5c6e74475a1c004da05425"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/61/isaaclab_il_mesh_61/SubUSDs/textures/Wire_Roughness.png",
+            "source_hash": "b4bc97889e59797a0b9a42012b418606e2d1fff8",
+            "target_url": "./SubUSDs/textures/Wire_Roughness.png",
+            "target_hash": "c39302c3d2cafdc28c3d501890f1caa01ee74fb8"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/61/isaaclab_il_mesh_61/SubUSDs/textures/headphone_ambientocclusion.png",
+            "source_hash": "ec2845c8a4878c8787f91247c44b15eae9c8a322",
+            "target_url": "./SubUSDs/textures/headphone_ambientocclusion.png",
+            "target_hash": "13d0bbf7206788e91e0fb83bb982739d5d3ffe7f"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/61/isaaclab_il_mesh_61/SubUSDs/textures/headphone_basecolor.png",
+            "source_hash": "8a11cec208f1a972e398a981a6163e98a100c29b",
+            "target_url": "./SubUSDs/textures/headphone_basecolor.png",
+            "target_hash": "8845f0f39fdacbfefe51cec6e3377d91817a8a47"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/61/isaaclab_il_mesh_61/SubUSDs/textures/headphone_metallic.png",
+            "source_hash": "044ac96f1a799ecb0c81032a88aaed5c3ca3b60e",
+            "target_url": "./SubUSDs/textures/headphone_metallic.png",
+            "target_hash": "25d5729d74ac5215b38031ce2f15c67d3b69a451"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/61/isaaclab_il_mesh_61/SubUSDs/textures/headphone_normal.png",
+            "source_hash": "6d06f09155cab85d081e229a6282d8f0bb7fa8ce",
+            "target_url": "./SubUSDs/textures/headphone_normal.png",
+            "target_hash": "72fedd3ca31ceaacf02b22169c315eded2e53a21"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/61/isaaclab_il_mesh_61/SubUSDs/textures/headphone_roughness.png",
+            "source_hash": "684a857f06c0c67776afe20dbda95cbfc466e698",
+            "target_url": "./SubUSDs/textures/headphone_roughness.png",
+            "target_hash": "49a987d91ad3080fb266a42d817edb627fd2d648"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/61/isaaclab_il_mesh_61/SubUSDs/textures/wire_opacity.png",
+            "source_hash": "1473525199b47da3e325fd574642f85ad0523498",
+            "target_url": "./SubUSDs/textures/wire_opacity.png",
+            "target_hash": "570981249fe56516e25dc2a969c1430939bd5995"
+        },
+        {
+            "source_url": "/home/shubao/OM/Mesh/isaaclab_il/35/isaaclab_il_mesh_35/SubUSDs/textures/mandarin_v2_LP_base.jpg",
+            "source_hash": "6be6eab12af1302ca900c43b8628b781df0c7e34",
+            "target_url": "./SubUSDs/textures/mandarin_v2_LP_base.jpg",
+            "target_hash": "c4f829129ddc728eeb354b623014e799cb9e88b2"
+        },
+        {
+            "source_url": "/home/shubao/OM/Mesh/isaaclab_il/35/isaaclab_il_mesh_35/SubUSDs/textures/mandarin_v2_LP_normal_base_v2.jpg",
+            "source_hash": "2a1e52938be8920ac22786cbd7b2e576468b8363",
+            "target_url": "./SubUSDs/textures/mandarin_v2_LP_normal_base_v2.jpg",
+            "target_hash": "00d455e782be2ce10b8dd8c78f1524ddd7ca36da"
+        },
+        {
+            "source_url": "/home/shubao/OM/Mesh/isaaclab_il/2/isaaclab_il_mesh_2/SubUSDs/textures/apple_albedo.JPG",
+            "source_hash": "ad45b351a099a4203539a42d9c627d98cab2140e",
+            "target_url": "./SubUSDs/textures/apple_albedo.JPG",
+            "target_hash": "3bb27d57cab7e962a570bccbfba289ff81474301"
+        },
+        {
+            "source_url": "/home/shubao/OM/Mesh/isaaclab_il/2/isaaclab_il_mesh_2/SubUSDs/textures/apple_rough.JPG",
+            "source_hash": "8fa556d46a0f3df37954398d7c3390a00ee9301d",
+            "target_url": "./SubUSDs/textures/apple_rough.JPG",
+            "target_hash": "d89394ab7b2e1d23e694e8afc28ce11329d89a4f"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/72/isaaclab_il_mesh_72/SubUSDs/textures/Material_base_albedo.png",
+            "source_hash": "eb45b5fe5a30ec3eb8d759ce9001fb2c166e1c80",
+            "target_url": "./SubUSDs/textures/Material_base_albedo.png",
+            "target_hash": "5256d70160ecd2b9172d713ab066637e922fec5f"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/72/isaaclab_il_mesh_72/SubUSDs/textures/Material_base_emissive.png",
+            "source_hash": "2ce169badcb6cbb06e62fd048c2647dd10844305",
+            "target_url": "./SubUSDs/textures/Material_base_emissive.png",
+            "target_hash": "4eeaa19b444f0badb7812b86e7aa8d1a7ef3514e"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/72/isaaclab_il_mesh_72/SubUSDs/textures/Material_base_metallic.png",
+            "source_hash": "3b06454a457ddf02e5458e053855033ac8dc0e1b",
+            "target_url": "./SubUSDs/textures/Material_base_metallic.png",
+            "target_hash": "2b67814e0c75296c505460461f659d04fe1b968e"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/72/isaaclab_il_mesh_72/SubUSDs/textures/Material_base_normal.png",
+            "source_hash": "3e0152410b57536242f518a9841dd9d068f72de0",
+            "target_url": "./SubUSDs/textures/Material_base_normal.png",
+            "target_hash": "e3a6ef89ebacd35c39b73aa93ec0f0f282084474"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/72/isaaclab_il_mesh_72/SubUSDs/textures/Material_base_roughness.png",
+            "source_hash": "9e5bf29fb5d761e04546042235ca1179f420c49d",
+            "target_url": "./SubUSDs/textures/Material_base_roughness.png",
+            "target_hash": "e92958c40ac52dd3ee013ede403c84b40c48c846"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/69/isaaclab_il_mesh_69/SubUSDs/textures/StaplerMaterial_AO.png",
+            "source_hash": "3deb1de21db43d5b1b8b97b5c1189c803280e7ff",
+            "target_url": "./SubUSDs/textures/StaplerMaterial_AO.png",
+            "target_hash": "3e378cca6fc3f5ecf617eaa90e47e6601e0a86e5"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/69/isaaclab_il_mesh_69/SubUSDs/textures/StaplerMaterial_C.png",
+            "source_hash": "582ed5efe21289fc9600426552fb160fb447396f",
+            "target_url": "./SubUSDs/textures/StaplerMaterial_C.png",
+            "target_hash": "27fd67403d29e8dc6dc0071ec4a360eadc9fdb3a"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/69/isaaclab_il_mesh_69/SubUSDs/textures/StaplerMaterial_M.png",
+            "source_hash": "074a0ef91cbf71ddf9a44d7dab2963afd5fdddba",
+            "target_url": "./SubUSDs/textures/StaplerMaterial_M.png",
+            "target_hash": "0613430a7ba41ff78a5a33b5964f566a30d29849"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/69/isaaclab_il_mesh_69/SubUSDs/textures/StaplerMaterial_R.png",
+            "source_hash": "e179c6df094db22ebb8902588de0d2241cbdbe98",
+            "target_url": "./SubUSDs/textures/StaplerMaterial_R.png",
+            "target_hash": "9b6768b7f8623195f9c8833e5d94af1ba98566ba"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/69/isaaclab_il_mesh_69/SubUSDs/textures/StaplerMaterial_normal.png",
+            "source_hash": "a014296384a21df0511416a4d9275d3e0a37e763",
+            "target_url": "./SubUSDs/textures/StaplerMaterial_normal.png",
+            "target_hash": "0096878ddcb5bb23962a13c0a9f906bc197f95ff"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/68/isaaclab_il_mesh_68/SubUSDs/textures/Checker_AO.png",
+            "source_hash": "f5787a1e9a19d0b73092c0f348d8218490c6061c",
+            "target_url": "./SubUSDs/textures/Checker_AO.png",
+            "target_hash": "d1706ae3037e7aedca69e3b3c4c8fac374ab1e77"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/68/isaaclab_il_mesh_68/SubUSDs/textures/Checker_albedo.png",
+            "source_hash": "2091321ec92c723b40131f555fee8c38f4d518c0",
+            "target_url": "./SubUSDs/textures/Checker_albedo.png",
+            "target_hash": "496b1a901c723c0bcafcb9a45dde3b9f045f2bc0"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/68/isaaclab_il_mesh_68/SubUSDs/textures/Checker_normal.png",
+            "source_hash": "f87d36860ceb6ba2ccbe21819f0b0894b92b4211",
+            "target_url": "./SubUSDs/textures/Checker_normal.png",
+            "target_hash": "e273398d47251d6403ab71aafa0cf8502234a553"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/68/isaaclab_il_mesh_68/SubUSDs/textures/Checker_roughness.png",
+            "source_hash": "cc5dd61244503177a3bb215067217d6d210ac8db",
+            "target_url": "./SubUSDs/textures/Checker_roughness.png",
+            "target_hash": "4010ebd324d82b1981bc5279b79b32c580988aad"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/62/isaaclab_il_mesh_62/SubUSDs/textures/UVStarbuckspaper1.png",
+            "source_hash": "26563f8025ad70982ef62c62d28f6ac0db601d68",
+            "target_url": "./SubUSDs/textures/UVStarbuckspaper1.png",
+            "target_hash": "0b1b92da9b387c968979f69698c26869c60da306"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/65/isaaclab_il_mesh_65/SubUSDs/textures/R4000_low_R4000_BaseColor.png",
+            "source_hash": "357b34ff9125a0c9e49820bb523f797f855c5552",
+            "target_url": "./SubUSDs/textures/R4000_low_R4000_BaseColor.png",
+            "target_hash": "d41be83b7c6dddbd26f0f50366c54c63dc4e411e"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/65/isaaclab_il_mesh_65/SubUSDs/textures/R4000_low_R4000_Metallic.png",
+            "source_hash": "d0b8ecaa7bf87317fbbf1580b7619609c7751acc",
+            "target_url": "./SubUSDs/textures/R4000_low_R4000_Metallic.png",
+            "target_hash": "942abe531f126c3c1a308a49e061cce9a69c4314"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/65/isaaclab_il_mesh_65/SubUSDs/textures/R4000_low_R4000_Normal.png",
+            "source_hash": "385c81e0d32be90932712156bf6dca324fdadb46",
+            "target_url": "./SubUSDs/textures/R4000_low_R4000_Normal.png",
+            "target_hash": "45fc7876f64bb58d493e3c391434d86bb8cab053"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/65/isaaclab_il_mesh_65/SubUSDs/textures/R4000_low_R4000_Roughness.png",
+            "source_hash": "580922fb69e3e1f44dd7a4e849948b36e4429b01",
+            "target_url": "./SubUSDs/textures/R4000_low_R4000_Roughness.png",
+            "target_hash": "d2fe75c1b625c98b5cc11b0d13fee13797456edf"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/67/isaaclab_il_mesh_67/SubUSDs/textures/BaseColor1001.png",
+            "source_hash": "4d46cf43ec68b3826cb60c586aaaf6746df66adf",
+            "target_url": "./SubUSDs/textures/BaseColor1001.png",
+            "target_hash": "61596aefc9a2baead24006c2d162de9991adefd2"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/67/isaaclab_il_mesh_67/SubUSDs/textures/Metallic1001.png",
+            "source_hash": "c4e2da0b52f25422a2a39f9239339431072748f8",
+            "target_url": "./SubUSDs/textures/Metallic1001.png",
+            "target_hash": "e0124806fce67d1b67087dab54050d37d69e57b5"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/67/isaaclab_il_mesh_67/SubUSDs/textures/Roughness1001.png",
+            "source_hash": "c86fa881036d6df0b7401411899af670899ec42f",
+            "target_url": "./SubUSDs/textures/Roughness1001.png",
+            "target_hash": "b46271acc292e0bc5a5e919160da6a3f8c1eb2fe"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/66/isaaclab_il_mesh_66/SubUSDs/textures/NormalGL.png",
+            "source_hash": "f20e77fc5e0dc80b59905d26009607a717213516",
+            "target_url": "./SubUSDs/textures/NormalGL.png",
+            "target_hash": "3034022907b42c5498c71f9bf28cb87c5971873f"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/66/isaaclab_il_mesh_66/SubUSDs/textures/Roughness.png",
+            "source_hash": "0b01fdecab0f833245dbdde313f8ebf5ba16ed38",
+            "target_url": "./SubUSDs/textures/Roughness.png",
+            "target_hash": "3c2d4cffc480b5d7b0ac578b6e68f4d060165c6b"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/59/isaaclab_il_mesh_59/SubUSDs/textures/AsusMonitor_back_BaseColor.png",
+            "source_hash": "ecff4f45e31f3bc6051026763c11e79362e44b7e",
+            "target_url": "./SubUSDs/textures/AsusMonitor_back_BaseColor.png",
+            "target_hash": "fa7af5d69bdd4925943f6eda92fa71f58b4b2292"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/59/isaaclab_il_mesh_59/SubUSDs/textures/AsusMonitor_back_Metallic.png",
+            "source_hash": "d5c21d35521d46f765d6d1decddbf1385561bc47",
+            "target_url": "./SubUSDs/textures/AsusMonitor_back_Metallic.png",
+            "target_hash": "ac9b1b1066663db0c98bb7cb8f685546c4f3e3cb"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/59/isaaclab_il_mesh_59/SubUSDs/textures/AsusMonitor_back_Normal.png",
+            "source_hash": "62fc1bacbd3cd91a093fa05e11b2ac9a625016bb",
+            "target_url": "./SubUSDs/textures/AsusMonitor_back_Normal.png",
+            "target_hash": "d17109c65936c09dcf499b4a2da7d7a2d4d283f1"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/59/isaaclab_il_mesh_59/SubUSDs/textures/AsusMonitor_back_Roughness.png",
+            "source_hash": "395464cccdd7b1053d58d1937eb30655ca801623",
+            "target_url": "./SubUSDs/textures/AsusMonitor_back_Roughness.png",
+            "target_hash": "9678b125dc58ca951cda81cd784cec34ee436024"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/59/isaaclab_il_mesh_59/SubUSDs/textures/AsusMonitor_frame_BaseColor.png",
+            "source_hash": "3865b2761dcbbc281b092351310d84f0db628e75",
+            "target_url": "./SubUSDs/textures/AsusMonitor_frame_BaseColor.png",
+            "target_hash": "04c5da8fc841ecf3998398fad6f9dcaf06fdf6aa"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/59/isaaclab_il_mesh_59/SubUSDs/textures/AsusMonitor_frame_Metallic.png",
+            "source_hash": "09c04965c539de46580c51e6a3930bf0ae60f175",
+            "target_url": "./SubUSDs/textures/AsusMonitor_frame_Metallic.png",
+            "target_hash": "ef0fd2f47fd3ca710e0afe81d8cc74dcb1ad807a"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/59/isaaclab_il_mesh_59/SubUSDs/textures/AsusMonitor_frame_Normal.png",
+            "source_hash": "748dbb1969b75c667639561e93a5b4bb50b74456",
+            "target_url": "./SubUSDs/textures/AsusMonitor_frame_Normal.png",
+            "target_hash": "05d7cece3403f303b880c66cbf44044989809ba5"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/59/isaaclab_il_mesh_59/SubUSDs/textures/AsusMonitor_frame_Roughness.png",
+            "source_hash": "beee27ee55a2871f3ed85140181c368d5797d3e6",
+            "target_url": "./SubUSDs/textures/AsusMonitor_frame_Roughness.png",
+            "target_hash": "44c552c5ba65bf6f3d1ae6a8770fa152e0d3f1e3"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/59/isaaclab_il_mesh_59/SubUSDs/textures/AsusMonitor_screen_BaseColor.png",
+            "source_hash": "43070b84b24e221e4b0db918e437d79bd7072946",
+            "target_url": "./SubUSDs/textures/AsusMonitor_screen_BaseColor.png",
+            "target_hash": "42faf75a6d56ed92844f2247da0ea6a4d7426366"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/59/isaaclab_il_mesh_59/SubUSDs/textures/AsusMonitor_screen_Metallic.png",
+            "source_hash": "09c04965c539de46580c51e6a3930bf0ae60f175",
+            "target_url": "./SubUSDs/textures/AsusMonitor_screen_Metallic.png",
+            "target_hash": "d9952b1d4a1cbc2d4f5c21ac12fa923836f92855"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/59/isaaclab_il_mesh_59/SubUSDs/textures/AsusMonitor_screen_Normal.png",
+            "source_hash": "9485b42525e3cf12e06e7291154ce910ab315ca3",
+            "target_url": "./SubUSDs/textures/AsusMonitor_screen_Normal.png",
+            "target_hash": "c0b9599438d1e9823b758767497982aea172b8c5"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/59/isaaclab_il_mesh_59/SubUSDs/textures/AsusMonitor_screen_Roughness.png",
+            "source_hash": "bd8ab54e7dd2c840de62b2bad4dd7be1785979c1",
+            "target_url": "./SubUSDs/textures/AsusMonitor_screen_Roughness.png",
+            "target_hash": "4173d2cac666e67e4ce38133117d63e8891f5593"
+        },
+        {
+            "source_url": "/home/shubao/OM/Mesh/isaaclab_il/23/isaaclab_il_mesh_23/SubUSDs/textures/Mat_3_AO.png",
+            "source_hash": "062f653b367d970b87466a3ff34964fcb3f93e16",
+            "target_url": "./SubUSDs/textures/Mat_3_AO.png",
+            "target_hash": "e2f327c73b28743b663c37ab01f69d79e009cc7a"
+        },
+        {
+            "source_url": "/home/shubao/OM/Mesh/isaaclab_il/23/isaaclab_il_mesh_23/SubUSDs/textures/Mat_3_albedo.png",
+            "source_hash": "353b004f4caa7df9e8f577d532c83c0f82a0d87f",
+            "target_url": "./SubUSDs/textures/Mat_3_albedo.png",
+            "target_hash": "42060d49a4e48657131381d366fcbb7913538d83"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/60/isaaclab_il_mesh_60/SubUSDs/textures/Mouse_diff.png",
+            "source_hash": "509e6eda334bc95db544ed9d02e0ba768e3fec8d",
+            "target_url": "./SubUSDs/textures/Mouse_diff.png",
+            "target_hash": "094bf8baaa3a40a509feb58b72bb14740e565718"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/60/isaaclab_il_mesh_60/SubUSDs/textures/Mouse_emit.png",
+            "source_hash": "44550cd98029f7fb75b976cac0cef9768f83e81e",
+            "target_url": "./SubUSDs/textures/Mouse_emit.png",
+            "target_hash": "ef3d579ea58604db26591c33952759e8e2073ac0"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/64/isaaclab_il_mesh_64/SubUSDs/textures/yagao_Ambient_occlusion_1.png",
+            "source_hash": "3604ed42e4a83750fe0de44b9192819241f7f4d4",
+            "target_url": "./SubUSDs/textures/yagao_Ambient_occlusion_1.png",
+            "target_hash": "8750a16730c15245b8eb4947fbb20be2ba629e98"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/64/isaaclab_il_mesh_64/SubUSDs/textures/yagao_Ambient_occlusion_2.png",
+            "source_hash": "d96ce5889f9c106a6f495acb3f1c555e0e856833",
+            "target_url": "./SubUSDs/textures/yagao_Ambient_occlusion_2.png",
+            "target_hash": "70c9c86656adbbb05e2a7469f43b63d8cfe90c21"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/64/isaaclab_il_mesh_64/SubUSDs/textures/yagao_Base_color_1.png",
+            "source_hash": "2cda173a7840b93b23fa577bc2fbd25950431db7",
+            "target_url": "./SubUSDs/textures/yagao_Base_color_1.png",
+            "target_hash": "3373f3dd9a797d922b27a670e1667820e6eece18"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/64/isaaclab_il_mesh_64/SubUSDs/textures/yagao_Base_color_2.png",
+            "source_hash": "053ed3c8edf9b4d185bd34aedec2e214110797f3",
+            "target_url": "./SubUSDs/textures/yagao_Base_color_2.png",
+            "target_hash": "d4df009efb6b064327bfa569952d850ff0b72129"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/64/isaaclab_il_mesh_64/SubUSDs/textures/yagao_Metallic_1.png",
+            "source_hash": "c2c5d5786426d59bbbc1b270097589964e36e9fa",
+            "target_url": "./SubUSDs/textures/yagao_Metallic_1.png",
+            "target_hash": "0fdad92fe6aa5c48b18fc533ef19244543d77775"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/64/isaaclab_il_mesh_64/SubUSDs/textures/yagao_Metallic_2.png",
+            "source_hash": "d93c840966a91866920c2d032bdcaebbd16718cc",
+            "target_url": "./SubUSDs/textures/yagao_Metallic_2.png",
+            "target_hash": "65434f1d1422ecf2717065700d0032420bf76bfc"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/64/isaaclab_il_mesh_64/SubUSDs/textures/yagao_Normal_1.png",
+            "source_hash": "d0dab73928f18b3ee2d424ee8e7611ea4e98b2a4",
+            "target_url": "./SubUSDs/textures/yagao_Normal_1.png",
+            "target_hash": "c8c75f52b7c2185faf3986fbf6522b36b35267bb"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/64/isaaclab_il_mesh_64/SubUSDs/textures/yagao_Normal_2.png",
+            "source_hash": "74bb7e335bd4b70f4e0bc0971af1cec360cff811",
+            "target_url": "./SubUSDs/textures/yagao_Normal_2.png",
+            "target_hash": "87a2d434715fdf92af563526cf665fd3751c8cf3"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/64/isaaclab_il_mesh_64/SubUSDs/textures/yagao_Roughness_1.png",
+            "source_hash": "50b32b2c19e0130b104127a3aab807e4abcf6745",
+            "target_url": "./SubUSDs/textures/yagao_Roughness_1.png",
+            "target_hash": "c110d8616a4558eb2bd8a1add82133efe0aa05a8"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/64/isaaclab_il_mesh_64/SubUSDs/textures/yagao_Roughness_2.png",
+            "source_hash": "e8dbf46d20dfe8494eb161d5db09c4b6f5a9f075",
+            "target_url": "./SubUSDs/textures/yagao_Roughness_2.png",
+            "target_hash": "4fd1a9884fc8c36ba8c273db3f20fcc76a37353a"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/63/isaaclab_il_mesh_63/SubUSDs/textures/Nintendo_Switch_Material_AO.png",
+            "source_hash": "089796cb3cca26fd39cbcb67c8c76717eb5ba49e",
+            "target_url": "./SubUSDs/textures/Nintendo_Switch_Material_AO.png",
+            "target_hash": "89edea80478a897ed2ef5e687101c82d814179dc"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/63/isaaclab_il_mesh_63/SubUSDs/textures/Nintendo_Switch_Material_albedo.png",
+            "source_hash": "50134ae878b51864c7105e342ac8d190f7513469",
+            "target_url": "./SubUSDs/textures/Nintendo_Switch_Material_albedo.png",
+            "target_hash": "4df30013c4efb8eeeecdd66a67670bfb9b55d528"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/63/isaaclab_il_mesh_63/SubUSDs/textures/Nintendo_Switch_Material_metallic.png",
+            "source_hash": "2b1d5ad91797818930246556026046e5757881c7",
+            "target_url": "./SubUSDs/textures/Nintendo_Switch_Material_metallic.png",
+            "target_hash": "56a4c91986bf7edf2f7eb83260d1f702d1588998"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/63/isaaclab_il_mesh_63/SubUSDs/textures/Nintendo_Switch_Material_normal.png",
+            "source_hash": "0f67714ff21a9b96e31dd23d83d8e05a7ef6114e",
+            "target_url": "./SubUSDs/textures/Nintendo_Switch_Material_normal.png",
+            "target_hash": "79b21bc712d019c0e54ba861ccded7f0fbf70995"
+        },
+        {
+            "source_url": "/home/shubao/share/Mesh/63/isaaclab_il_mesh_63/SubUSDs/textures/Nintendo_Switch_Material_roughness.png",
+            "source_hash": "3a64383dafcb6e55b20590d1bfa6e7ac7c3547c7",
+            "target_url": "./SubUSDs/textures/Nintendo_Switch_Material_roughness.png",
+            "target_hash": "031d6be97a5e3aa24ff8194b2d40ae13214b7901"
+        },
+        {
+            "source_url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/5.1/Isaac/Materials/Base/Metals/Aluminum_Anodized.mdl",
+            "source_hash": "e21db120cdd92bea32391ede5044023c1addd7b2",
+            "target_url": "./SubUSDs/materials/Aluminum_Anodized.mdl",
+            "target_hash": "d12539159ed005ba8d840e44227bce85357d56b0"
+        },
+        {
+            "source_url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/5.1/Isaac/Materials/Base/Metals/Aluminum_Cast.mdl",
+            "source_hash": "7ee0325a49c857cc33090cca66f17647c65fa984",
+            "target_url": "./SubUSDs/materials/Aluminum_Cast.mdl",
+            "target_hash": "53b5e5805e15a8dfa71bd9daa6fb39eb1eb7c441"
+        },
+        {
+            "source_url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/5.1/Isaac/Materials/Base/Plastics/Plastic_ABS.mdl",
+            "source_hash": "4dd06c63a47391c3c3fc111dc8477dbe7a39773e",
+            "target_url": "./SubUSDs/materials/Plastic_ABS.mdl",
+            "target_hash": "8315cc65a97440c8a75053529410f5c1f14a0b9e"
+        },
+        {
+            "source_url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/5.1/Isaac/Robots/FrankaRobotics/FrankaPanda/DetailedProps/panda_leftfinger_flex.usd",
+            "source_hash": "32b71f2b10aee27b0538fc8023e3d8568207fd1c",
+            "target_url": "./SubUSDs/panda_leftfinger_flex.usd",
+            "target_hash": "44cb3f2befaae63389d160930b7cd03c57b06234"
+        },
+        {
+            "source_url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/5.1/Isaac/Robots/FrankaRobotics/FrankaPanda/DetailedProps/panda_rightfinger_flex.usd",
+            "source_hash": "1382ed43bbd6e3ff4c2e10f9d07e47366aea31dd",
+            "target_url": "./SubUSDs/panda_rightfinger_flex.usd",
+            "target_hash": "34f7f0b91a674756dbc9a747068c989b9b9cbbe3"
+        },
+        {
+            "source_url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/5.1/Isaac/Robots/FrankaRobotics/FrankaPanda/Props/panda_hand.usd",
+            "source_hash": "f88aeb5759b4eff89fdf864113f54bf27e09c889",
+            "target_url": "./SubUSDs/panda_hand.usd",
+            "target_hash": "71059da35706fb64556e5f43cff259eb63550ffa"
+        },
+        {
+            "source_url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/5.1/Isaac/Robots/FrankaRobotics/FrankaPanda/Props/panda_leftfinger.usd",
+            "source_hash": "7ab835b83834cfc1f22b9b918a1a2b3bb93c95e2",
+            "target_url": "./SubUSDs/panda_leftfinger.usd",
+            "target_hash": "659427e632c9fa6ca834c748e0ced645a00733a0"
+        },
+        {
+            "source_url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/5.1/Isaac/Robots/FrankaRobotics/FrankaPanda/Props/panda_link0.usd",
+            "source_hash": "bd1d970d5cf2eba5befbc8c23056dd3d1e63cc26",
+            "target_url": "./SubUSDs/panda_link0_1.usd",
+            "target_hash": "9822385fd47e6804b8bb3e17e6669e2c49cbc155"
+        },
+        {
+            "source_url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/5.1/Isaac/Robots/FrankaRobotics/FrankaPanda/Props/panda_link1.usd",
+            "source_hash": "a40e411f42c1ff1baceb984b4f7a89a856dd79c1",
+            "target_url": "./SubUSDs/panda_link1_1.usd",
+            "target_hash": "ffa2b3789da7cb141fcbc05fbd43e896463306ec"
+        },
+        {
+            "source_url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/5.1/Isaac/Robots/FrankaRobotics/FrankaPanda/Props/panda_link2.usd",
+            "source_hash": "90e051ee29f111c0e3c2e12343b1be966bffa103",
+            "target_url": "./SubUSDs/panda_link2_1.usd",
+            "target_hash": "e15838141ba5d4207842dff6a1ddd1c9800e2f6f"
+        },
+        {
+            "source_url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/5.1/Isaac/Robots/FrankaRobotics/FrankaPanda/Props/panda_link3.usd",
+            "source_hash": "af53beffc3591b500ab00d04a4f66cfd7a0b3d3f",
+            "target_url": "./SubUSDs/panda_link3_1.usd",
+            "target_hash": "057f63414528587bf22792819a64abbf175e2992"
+        },
+        {
+            "source_url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/5.1/Isaac/Robots/FrankaRobotics/FrankaPanda/Props/panda_link4.usd",
+            "source_hash": "0a1c940b703e6a6af2843d1f5ac119b905bbcd9a",
+            "target_url": "./SubUSDs/panda_link4_1.usd",
+            "target_hash": "f6c096e51f8984fe37be7b9f4aa23e73928b1454"
+        },
+        {
+            "source_url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/5.1/Isaac/Robots/FrankaRobotics/FrankaPanda/Props/panda_link5.usd",
+            "source_hash": "8c2ae780379bed14aae834d056cb713c6e0ba5f0",
+            "target_url": "./SubUSDs/panda_link5_1.usd",
+            "target_hash": "f23654e096fc42b30102303a2cdc68c5b31dcd89"
+        },
+        {
+            "source_url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/5.1/Isaac/Robots/FrankaRobotics/FrankaPanda/Props/panda_link6.usd",
+            "source_hash": "a41766e3438d483557ae846922b43bc797d30448",
+            "target_url": "./SubUSDs/panda_link6_1.usd",
+            "target_hash": "85750ad1d4b3a503dee9d8198b9342a1f4783516"
+        },
+        {
+            "source_url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/5.1/Isaac/Robots/FrankaRobotics/FrankaPanda/Props/panda_link7.usd",
+            "source_hash": "f341679c06a3e5c89009b659e21f2c53dfae562d",
+            "target_url": "./SubUSDs/panda_link7_1.usd",
+            "target_hash": "ed41ab6554caaf9a93dd265138858e59b9732c87"
+        },
+        {
+            "source_url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/5.1/Isaac/Robots/FrankaRobotics/FrankaPanda/Props/panda_rightfinger.usd",
+            "source_hash": "6c834a55352b71312b2639a6c0369003f4a0fa65",
+            "target_url": "./SubUSDs/panda_rightfinger.usd",
+            "target_hash": "40d28459322fe98deb946276d00f4182714c4d32"
+        },
+        {
+            "source_url": "/home/shubao/OM/Materials_Pbr/wall/wall_2/wall_2_wall_2.jpg",
+            "source_hash": "f42cc47157f4d54f8189d0d217eada97e120f0f6",
+            "target_url": "./SubUSDs/textures/wall_2_wall_2.jpg",
+            "target_hash": "7f95719ec8a6e3e5494cc6bb5f911efbc64ad96f"
+        },
+        {
+            "source_url": "/home/shubao/OM/Materials_Pbr/wood/wood_14/wood_14_wood_white.jpg",
+            "source_hash": "fd3c46e97f750b3e0f68053929209aa58a05039d",
+            "target_url": "./SubUSDs/textures/wood_14_wood_white.jpg",
+            "target_hash": "94cb0c8cca3b7d72474a95d8da1a1b03c683ad2c"
+        },
+        {
+            "source_url": "/home/shubao/OM/Materials_Pbr/windows/windows_1/windows_1_shrcaefc_8K_Albedo.jpg",
+            "source_hash": "dd16072e9ffa59e01956efbb971742a25847ea3e",
+            "target_url": "./SubUSDs/textures/windows_1_shrcaefc_8K_Albedo.jpg",
+            "target_hash": "5115c6e77c80a89a26e3608bf65ec1f1931830c3"
+        },
+        {
+            "source_url": "/home/shubao/OM/Materials_Pbr/wall/wall_2/wall_2_wall_nomal.jpeg",
+            "source_hash": "73f66ed83d22d803e187e5684b5943f39e9d7916",
+            "target_url": "./SubUSDs/textures/wall_2_wall_nomal.jpeg",
+            "target_hash": "4d6f96b759ca4609871f84023da47c343dbfb7c4"
+        },
+        {
+            "source_url": "/home/shubao/OM/Materials_Pbr/windows/windows_1/windows_1_shrcaefc_8K_Roughness.jpg",
+            "source_hash": "0c1c80776b209b82772f08749a54f3ef68fbcba4",
+            "target_url": "./SubUSDs/textures/windows_1_shrcaefc_8K_Roughness.jpg",
+            "target_hash": "f1be1c3243af0a7014b441315e9a62a0988b12f8"
+        },
+        {
+            "source_url": "/home/shubao/OM/Materials_Pbr/windows/windows_1/windows_1_shrcaefc_8K_Metalness.jpg",
+            "source_hash": "3529d046be584ac010d3d722a54de44586450158",
+            "target_url": "./SubUSDs/textures/windows_1_shrcaefc_8K_Metalness.jpg",
+            "target_hash": "cdef027104d004419087b1cf3b98a0abbf0fb177"
+        },
+        {
+            "source_url": "/home/shubao/OM/Materials_Pbr/windows/windows_1/windows_1_shrcaefc_8K_Normal.jpg",
+            "source_hash": "499d0cee738fe1e7d19544e1ad9ed36efbd72ae7",
+            "target_url": "./SubUSDs/textures/windows_1_shrcaefc_8K_Normal.jpg",
+            "target_hash": "fb3a85564e2dbab0113a1254091e17a74c96745a"
+        },
+        {
+            "source_url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/5.1/Isaac/Robots/FrankaRobotics/FrankaPanda/DetailedProps/Materials/Textures/Logo_Textures_Albedo.png",
+            "source_hash": "7394caa05679688318c793db96a645f6c0803e60",
+            "target_url": "./SubUSDs/textures/Logo_Textures_Albedo.png",
+            "target_hash": "3765a9f8023ade6a2aa2a87fa74cbeb6c2757da1"
+        },
+        {
+            "source_url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/5.1/Isaac/Robots/FrankaRobotics/FrankaPanda/DetailedProps/Materials/Textures/Logo_Textures_Metallic.png",
+            "source_hash": "9ddc152ee255f4a71608ab4ff85e6dd40bce841c",
+            "target_url": "./SubUSDs/textures/Logo_Textures_Metallic.png",
+            "target_hash": "d3d52fa53079e5f5a1a0fe4389aba67d63f9e62f"
+        },
+        {
+            "source_url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/5.1/Isaac/Robots/FrankaRobotics/FrankaPanda/DetailedProps/Materials/Textures/Logo_Textures_Opacity.png",
+            "source_hash": "a6b62f47ccaad571b6970d0cd271fea2d90ca0da",
+            "target_url": "./SubUSDs/textures/Logo_Textures_Opacity.png",
+            "target_hash": "5dbd9bc07dc6f67fac83c4749ec1ef2d079ccf7a"
+        },
+        {
+            "source_url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/5.1/Isaac/Robots/FrankaRobotics/FrankaPanda/DetailedProps/Materials/Textures/Logo_Textures_roughness.png",
+            "source_hash": "9e8389bc4888a5d7c652fd18730ac6131c826196",
+            "target_url": "./SubUSDs/textures/Logo_Textures_roughness.png",
+            "target_hash": "ec8acdacecfba2612a6ae2517f80ac2bf061e67f"
+        },
+        {
+            "source_url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/5.1/Isaac/Robots/FrankaRobotics/FrankaPanda/DetailedProps/Materials/Textures/normal.png",
+            "source_hash": "933f5c9bc429a879ab4dd6a13589fb87b71fd6c0",
+            "target_url": "./SubUSDs/textures/normal.png",
+            "target_hash": "c8408278d4f38bdb228ee4803c0ca1b8e84ec315"
+        },
+        {
+            "source_url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/5.1/Isaac/Materials/Base/Metals/Aluminum_Anodized/Aluminum_Anodized_BaseColor.png",
+            "source_hash": "ef1fc9df1be74c1e724cad4915280a6221fe8994",
+            "target_url": "./SubUSDs/textures/Aluminum_Anodized_BaseColor.png",
+            "target_hash": "e7e84ab9fd442082858efb28f4e4a3c8fa5c1f5a"
+        },
+        {
+            "source_url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/5.1/Isaac/Robots/Robotiq/2F-85/payloads/Robotiq_2F_85_phyisics_loop.usda",
+            "source_hash": "41da1e89400a63ba31903450834c95a6fc26170f",
+            "target_url": "./SubUSDs/Robotiq_2F_85_phyisics_loop.usda",
+            "target_hash": "d452060d832e861660d31efbbc62bd4bc8905ba6"
+        },
+        {
+            "source_url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/5.1/Isaac/Materials/Base/Metals/Aluminum_Anodized/Aluminum_Anodized_ORM.png",
+            "source_hash": "125daed2febed24cbd7d1e5e572c4a7442d35fbe",
+            "target_url": "./SubUSDs/textures/Aluminum_Anodized_ORM.png",
+            "target_hash": "36cbca4c6f318776d16000bc05197f52c3473d93"
+        },
+        {
+            "source_url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/5.1/Isaac/Materials/Base/Metals/Aluminum_Cast/Aluminum_Cast_BaseColor.png",
+            "source_hash": "382fa361fff7e5fa046734300a97d7ff659708c5",
+            "target_url": "./SubUSDs/textures/Aluminum_Cast_BaseColor.png",
+            "target_hash": "28dccd60c9b472fad598358c710fb836e552ea73"
+        },
+        {
+            "source_url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/5.1/Isaac/Materials/Base/Metals/Aluminum_Anodized/Aluminum_Anodized_Normal.png",
+            "source_hash": "b9291cccf0d60837a0c23343119a87f1dec8b7c3",
+            "target_url": "./SubUSDs/textures/Aluminum_Anodized_Normal.png",
+            "target_hash": "7db0f8adb1c676b4d70fcb12703213faa77d639c"
+        },
+        {
+            "source_url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/5.1/Isaac/Materials/Base/Metals/Aluminum_Cast/Aluminum_Cast_ORM.png",
+            "source_hash": "755c6d10efc16863c4e0a47730c081cc6d3eae5b",
+            "target_url": "./SubUSDs/textures/Aluminum_Cast_ORM.png",
+            "target_hash": "1571e5511b7b14c6d5ae5436059960faef54e407"
+        },
+        {
+            "source_url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/5.1/Isaac/Materials/Base/Metals/Aluminum_Cast/Aluminum_Cast_N.png",
+            "source_hash": "ba9dd5e940c8c86f2c2d2895f9284d6915a78bb3",
+            "target_url": "./SubUSDs/textures/Aluminum_Cast_N.png",
+            "target_hash": "7cd19dd525378bba95ba96aef844c6fb47285219"
+        }
+    ]
+}
