@@ -1,0 +1,40 @@
+cuRoboV2 A 阶段验收记录（2026-09-21）
+===================================
+
+范围：仅验证隔离环境中的 cuRoboV2 官方单目标 pose 规划示例。
+当前 GOMP Franka/Robotiq 模型与 Isaac Lab 轨迹执行尚未接入，属于后续阶段。
+
+源码目录：.runtime_cache/curobo_v2
+源码提交：78fd485fa82d9b9a063fb4985e371814587e666a
+虚拟环境：.runtime_cache/curobo_v2/.venv
+cuRobo 版本：0.0.post1.dev1（该提交的源码安装版本）
+PyTorch 版本：2.9.1+cu128
+GPU：NVIDIA GeForce RTX 3070 Ti，2 张，验收运行使用 cuda:0
+驱动：570.211.01
+
+官方文档列出的最低驱动为 580.65.06；当前主机驱动低于该值，
+但此次 pose 示例确实成功运行。这是对本次示例的实测结果，
+不能据此推断 V2 的所有功能都受该驱动支持。
+
+复跑命令（从项目根目录执行）：
+  bash run_curobo_v2_smoke.sh
+
+首次实测调用：
+  .runtime_cache/curobo_v2/.venv/bin/python \
+    -m curobo.examples.getting_started.motion_planning \
+    --mode pose \
+    --output-dir .runtime_cache/curobo_v2_validation
+
+首次实测结果：
+  === Pose-to-Pose Motion Planning ===
+  ✓ Planning succeeded!
+  Trajectory has 61 waypoints
+  Duration: 1.53s
+  Trajectory plot saved to: .runtime_cache/curobo_v2_validation/motion_plan.pdf
+
+验收文件：
+  .runtime_cache/curobo_v2_validation/motion_plan.pdf
+  .runtime_cache/curobo_v2_validation/pose_smoke.log（复跑脚本生成）
+
+隔离检查：Isaac Lab 自带的 Python 环境之前导入 cuRobo
+0.7.7.post1.dev5；本次 V2 只安装在上述独立虚拟环境中。

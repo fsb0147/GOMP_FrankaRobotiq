@@ -30,8 +30,10 @@ class GeneralManipSceneCfg(InteractiveSceneCfg):
     """Configuration for the scene with a robotic arm."""
     # robots: will be populated by agent env cfg
     robot: ArticulationCfg = MISSING
+    robot_2: ArticulationCfg = MISSING
     # end-effector sensor: will be populated by agent env cfg
     ee_frame: FrameTransformerCfg = MISSING
+    ee_frame_2: FrameTransformerCfg = MISSING
     # target object: will be populated by agent env cfg
     object: RigidObjectCfg | DeformableObjectCfg = MISSING
 
@@ -87,6 +89,20 @@ class ObservationsAutoCfg():
             "record_previous": True,
         })
         last_action = ObsTerm(func=mdp.last_action, params={"action_name": "arm_action"})
+        joint_state_2 = ObsTerm(
+            func=mdp.joint_state,
+            params={"asset_cfg": SceneEntityCfg("robot_2"), "include_vel": True},
+        )
+        ee_state_2 = ObsTerm(
+            func=mdp.ee_state,
+            params={
+                "ee_frame_cfg": SceneEntityCfg("ee_frame_2"),
+                "rotation_mode": "rot6d",
+                "record_previous": True,
+                "previous_state_attr": "previous_ee_state_2",
+            },
+        )
+        last_action_2 = ObsTerm(func=mdp.last_action, params={"action_name": "arm_action_2"})
 
         def __post_init__(self):
             self.enable_corruption = True
@@ -118,6 +134,7 @@ class ActionsCfg:
 
     # will be set by agent env cfg
     arm_action: mdp.JointPositionActionCfg | mdp.DifferentialInverseKinematicsActionCfg = MISSING
+    arm_action_2: mdp.JointPositionActionCfg | mdp.DifferentialInverseKinematicsActionCfg = MISSING
     # gripper_action: mdp.BinaryJointPositionActionCfg = MISSING
 
 
@@ -166,7 +183,8 @@ class RewardsAutoCfg():
                 joint_names=["panda_joint[1-7]"],
             ),
         },
-        weight=-1e-4,
+        # Enabled by the stable-velocity curriculum after start_steps.
+        weight=0.0,
     )
 
 
@@ -251,8 +269,10 @@ class EventAutoCfg():
         mode="reset",
         params={
             "pose_range": {
-                "x": (-0.1, 0.1),
-                "y": (-0.25, 0.25),
+                # Offsets from (obj_begin_x, obj_begin_y). By default these
+                # cover the same XY box used to sample target positions.
+                "x": (-0.3, 0.3),
+                "y": (-0.6, 0.25),
                 "z": (0.0, 0.0),
                 # "roll": (-math.pi, math.pi),
                 # "pitch": (-math.pi, math.pi),
@@ -284,11 +304,24 @@ class EventAutoCfg():
 @configclass
 class CurriculumAutoCfg:
     """Curriculum terms for the MDP."""
+    initial_position = CurrTerm(
+        func=mdp.curricul_object_initial_position_range,
+        params={
+            "term_name": "reset_object_init_pose",
+            "enabled": False,
+            "start_steps": 40000,
+            "end_steps": 80000,
+            "start_x_offsets": (-0.1, 0.1),
+            "start_y_offsets": (-0.25, 0.25),
+        },
+    )
     stable_vel = CurrTerm(func=mdp.curricul_object_manip_success_stable_vel,
                           params={
                               "term_name": "object_manip_success",
-                              "start_steps": 50000,
-                              "end_steps": 150000,
+                              "energy_term_name": "energy_penalty",
+                              "energy_penalty_weight": -1e-4,
+                              "start_steps": 80000,
+                              "end_steps": 180000,
                               "start_lin_vel_threshold": 0.3,
                               "end_lin_vel_threshold": 0.01,
                               "start_ang_vel_threshold": 1.2,
@@ -340,9 +373,12 @@ class GOMPEnvCfg(ManagerBasedRLEnvCfg):
         [-0.3, -torch.pi / 6, -0.2, -2.7432, -0.3335, 1.5269, -torch.pi / 2, 0.0, 0.0],
         [0.3, -torch.pi / 12, 0.2, -1.5237, 0.3335, 2.5744, torch.pi / 2, 0.0, 0.0],
     ]
-    obj_operate_range: List[List[float]] = [[0.2, -0.25], [0.8, 0.6]]
+    obj_operate_range: List[List[float]] = [[0.2, 0.3525], [0.8, 1.2025]]
     obj_default_height: float = 0.2  # default height to init object above table before computing z axis
     obj_begin_x: float = 0.5
+    # Right-arm setup: place the object at the centre of the right-side
+    # operating area before reset-time pose offsets are sampled.
+    obj_begin_y: float = 0.9525
     num_points: int = 512
     num_points_grasp: int = 1000
     table_height: float = TABLE_HEIGHT

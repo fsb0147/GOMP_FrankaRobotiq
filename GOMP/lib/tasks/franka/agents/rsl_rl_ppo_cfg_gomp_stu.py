@@ -8,6 +8,10 @@ from isaaclab_rl.rsl_rl import RslRlOnPolicyRunnerCfg, RslRlDistillationAlgorith
 from lib.tasks.franka.agents.rsl_rl_ppo_cfg_gomp import (
     FrankaGOMPRslRlPpoActorCriticCfg as TeacherActorCriticCfg,)
 import math
+import os
+
+
+_POLICY_CENTER_Y = float(os.environ.get("GOMP_POLICY_CENTER_Y", "0.9525"))
 
 
 @configclass
@@ -45,12 +49,12 @@ class FrankaGOMPRslRlDistillStudentTeacherCfg(RslRlDistillationStudentTeacherCfg
         "empirical": [],
         "running": [],
         "fix": {
-            "object_pcd": ((0.5, 0.0, 0.15), (0.4, 0.4, 0.4)),
-            "ee_state": ((0.5, 0.0, 0.15, 0, 0, 0, 0, 0, 0), (0.4, 0.4, 0.4, 1, 1, 1, 1, 1, 1)),
-            "object_partial_cloud": ((0.5, 0.0, 0.15), (0.4, 0.4, 0.4)),
-            "object_partial_cloud_1": ((0.5, 0.0, 0.15), (0.4, 0.4, 0.4)),
-            "object_partial_cloud_2": ((0.5, 0.0, 0.15), (0.4, 0.4, 0.4)),
-            "object_partial_cloud_3": ((0.5, 0.0, 0.15), (0.4, 0.4, 0.4)),
+            "object_pcd": ((0.5, _POLICY_CENTER_Y, 0.15), (0.4, 0.4, 0.4)),
+            "ee_state": ((0.5, _POLICY_CENTER_Y, 0.15, 0, 0, 0, 0, 0, 0), (0.4, 0.4, 0.4, 1, 1, 1, 1, 1, 1)),
+            "object_partial_cloud": ((0.5, _POLICY_CENTER_Y, 0.15), (0.4, 0.4, 0.4)),
+            "object_partial_cloud_1": ((0.5, _POLICY_CENTER_Y, 0.15), (0.4, 0.4, 0.4)),
+            "object_partial_cloud_2": ((0.5, _POLICY_CENTER_Y, 0.15), (0.4, 0.4, 0.4)),
+            "object_partial_cloud_3": ((0.5, _POLICY_CENTER_Y, 0.15), (0.4, 0.4, 0.4)),
             "pred_grasp_posi": ((0.0, 0.0, 0.0), (0.4, 0.4, 0.4)),  # use for unnorm
         },
         "loaded": [

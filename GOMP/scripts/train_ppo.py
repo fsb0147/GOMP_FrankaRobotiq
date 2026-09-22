@@ -12,6 +12,10 @@ import os
 import sys
 from pathlib import Path
 
+# Training retains the original single-arm, six-action environment. The
+# two-arm scene is reserved for trajectory inference in play_ppo.py.
+os.environ["GOMP_SINGLE_ARM"] = "1"
+
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))

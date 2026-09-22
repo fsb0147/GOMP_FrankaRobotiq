@@ -98,6 +98,7 @@ def ee_state(
     ee_frame_cfg: SceneEntityCfg = SceneEntityCfg("ee_frame"),
     rotation_mode: str = "quat",
     record_previous: bool = False,
+    previous_state_attr: str = "previous_ee_state",
 ) -> torch.Tensor:
     """The end-effector position and orientation of the asset."""
     # extract the used quantities (to enable type-hinting)
@@ -113,7 +114,7 @@ def ee_state(
     curr_ee_state = torch.cat([ee_pose, ee_rot], dim=-1)
 
     if record_previous:
-        env.previous_ee_state = curr_ee_state.clone()
+        setattr(env, previous_state_attr, curr_ee_state.clone())
 
     return curr_ee_state
 
@@ -626,6 +627,16 @@ def active_grasp_pose(
         )  # (num_envs, G, 8)
         mean_distances = kpts_err_candidate.mean(dim=-1)  # (num_envs, G)
         active_idx = torch.argmin(mean_distances, dim=-1)  # (num_envs,)
+
+    if env.pre_computed_grasps is None:
+        # In JSON-goal mode the candidate is a target object pose, not a
+        # sampled gripper pose. Return it directly to keep this observation
+        # available without computing a grasp cache.
+        target_pose = env.auto_grasp_targets[
+            torch.arange(env.num_envs, device=env.device), active_idx
+        ].clone()
+        target_pose[:, :2] += env.obj_goal_state[:, :2]
+        return target_pose if return_quat else target_pose[:, :3]
 
     pre_computed_grasps = env.pre_computed_grasps.clone()  # (num_envs, G, 4, 4)
     active_grasp_pose = pre_computed_grasps[torch.arange(env.num_envs, device=env.device), active_idx]

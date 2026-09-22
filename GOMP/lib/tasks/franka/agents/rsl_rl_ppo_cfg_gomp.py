@@ -6,6 +6,10 @@
 from isaaclab.utils import configclass
 from isaaclab_rl.rsl_rl import RslRlOnPolicyRunnerCfg, RslRlPpoActorCriticCfg, RslRlPpoAlgorithmCfg
 import math
+import os
+
+
+_POLICY_CENTER_Y = float(os.environ.get("GOMP_POLICY_CENTER_Y", "0.9525"))
 
 
 @configclass
@@ -53,9 +57,9 @@ class FrankaGOMPRslRlPpoActorCriticCfg(RslRlPpoActorCriticCfg):
             "object_init_position",
         ],
         "fix": {
-            "object_pcd": ((0.5, 0.0, 0.15), (0.4, 0.4, 0.4)),
+            "object_pcd": ((0.5, _POLICY_CENTER_Y, 0.15), (0.4, 0.4, 0.4)),
             # "object_pcd": ((0.5, 0.0, 0.137), (0.4, 0.4, 0.4)),
-            "ee_state": ((0.5, 0.0, 0.15, 0, 0, 0, 0, 0, 0), (0.4, 0.4, 0.4, 1, 1, 1, 1, 1, 1)),
+            "ee_state": ((0.5, _POLICY_CENTER_Y, 0.15, 0, 0, 0, 0, 0, 0), (0.4, 0.4, 0.4, 1, 1, 1, 1, 1, 1)),
         },
     }
 

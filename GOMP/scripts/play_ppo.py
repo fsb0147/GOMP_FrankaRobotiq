@@ -141,6 +141,32 @@ parser.add_argument(
     default=None,
     help="Override the random trajectory seed stored in the trajectory JSON.",
 )
+parser.add_argument(
+    "--secondary_checkpoint",
+    type=str,
+    default=None,
+    help="Optional right-arm 6-D checkpoint. With it, two independent policies control the 12-D dual-arm environment.",
+)
+parser.add_argument("--left_policy_center_y", type=float, default=0.0)
+parser.add_argument("--right_policy_center_y", type=float, default=0.9525)
+parser.add_argument(
+    "--dual_handoff_y",
+    type=float,
+    default=0.47625,
+    help="Object-local Y at which control changes from the left policy to the right policy.",
+)
+parser.add_argument(
+    "--dual_handoff_direction",
+    choices=("left_to_right", "right_to_left"),
+    default="left_to_right",
+    help="Direction of the one-way dual-policy handoff.",
+)
+parser.add_argument(
+    "--handoff_return_steps",
+    type=int,
+    default=30,
+    help="Control steps used to return the left arm smoothly to its initial joint pose after handoff.",
+)
 # append RSL-RL cli arguments
 cli_args.add_rsl_rl_args(parser)
 # append AppLauncher cli args
@@ -167,6 +193,7 @@ import numpy as np
 import os
 import time
 import torch
+from tensordict import TensorDict
 from PIL import Image
 from pxr import Gf, UsdGeom
 
@@ -196,6 +223,88 @@ from isaaclab_tasks.utils import get_checkpoint_path
 from isaaclab_tasks.utils.hydra import hydra_task_config
 
 # PLACEHOLDER: Extension template (do not remove this comment)
+
+
+def _single_arm_observations(obs: TensorDict, arm_index: int) -> TensorDict:
+    """Present one arm's proprioception under the keys expected by a 6-D checkpoint."""
+    suffix = "" if arm_index == 0 else "_2"
+    robot = obs["robot_state"]
+    robot_view = TensorDict(
+        {
+            "joint_state": robot[f"joint_state{suffix}"],
+            "ee_state": robot[f"ee_state{suffix}"],
+            "last_action": robot[f"last_action{suffix}"],
+        },
+        batch_size=obs.batch_size,
+        device=obs.device,
+    )
+    return TensorDict(
+        {"robot_state": robot_view, "object_state": obs["object_state"]},
+        batch_size=obs.batch_size,
+        device=obs.device,
+    )
+
+
+class _SingleArmPolicyEnv:
+    """Read-only runner view of one arm in a shared dual-arm environment."""
+
+    def __init__(self, env, arm_index: int):
+        self._env = env
+        self.arm_index = arm_index
+        self.num_envs = env.num_envs
+        self.num_actions = 6
+        self.device = env.device
+        self.max_episode_length = env.max_episode_length
+
+    def get_observations(self):
+        return _single_arm_observations(self._env.get_observations(), self.arm_index)
+
+
+def _policy_cfg_for_center(agent_cfg, center_y: float) -> dict:
+    """Create one runner config with the fixed spatial normalization used during training."""
+    cfg = agent_cfg.to_dict()
+    fixed = cfg["policy"]["obs_norm_info"]["fix"]
+    pcd_scale = fixed["object_pcd"][1]
+    ee_scale = fixed["ee_state"][1]
+    fixed["object_pcd"] = ((0.5, center_y, 0.15), pcd_scale)
+    fixed["ee_state"] = ((0.5, center_y, 0.15, 0, 0, 0, 0, 0, 0), ee_scale)
+    return cfg
+
+
+def _advance_arm_return(
+    env,
+    arm_name: str,
+    action_name: str,
+    active: torch.Tensor,
+    start_joint_pos: torch.Tensor,
+    step_count: torch.Tensor,
+    total_steps: int,
+) -> None:
+    """Advance a smooth joint-space return without adding another environment step."""
+    env_ids = torch.nonzero(active, as_tuple=False).flatten()
+    if env_ids.numel() == 0:
+        return
+    robot = env.unwrapped.scene[arm_name]
+    step_count[env_ids] += 1
+    alpha = (step_count[env_ids].to(robot.data.joint_pos.dtype) / float(total_steps)).clamp(0.0, 1.0)
+    # Smoothstep has zero slope at both ends and avoids an abrupt initial/final joint jump.
+    blend = alpha.square() * (3.0 - 2.0 * alpha)
+    target_joint_pos = robot.data.default_joint_pos[env_ids]
+    joint_pos = torch.lerp(start_joint_pos[env_ids], target_joint_pos, blend.unsqueeze(1))
+    joint_vel = torch.zeros_like(joint_pos)
+    robot.write_joint_state_to_sim(joint_pos, joint_vel, env_ids=env_ids)
+    robot.set_joint_position_target(joint_pos, env_ids=env_ids)
+    robot.set_joint_velocity_target(joint_vel, env_ids=env_ids)
+    completed = step_count[env_ids] >= total_steps
+    if torch.any(completed):
+        completed_ids = env_ids[completed]
+        env.unwrapped.action_manager.get_term(action_name).reset(completed_ids)
+        active[completed_ids] = False
+        print(
+            f"[DUAL_HANDOFF] {arm_name} completed smooth return in {total_steps} steps for envs="
+            f"{completed_ids.detach().cpu().tolist()}",
+            flush=True,
+        )
 
 
 class _PolylineTrajectoryController:
@@ -773,6 +882,8 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
         pose_range["x"] = (0.0, 0.0)
         pose_range["y"] = (0.0, 0.0)
         env_cfg.events.reset_object_init_pose.params["pose_range"] = pose_range
+    if args_cli.handoff_return_steps <= 0:
+        raise ValueError("--handoff_return_steps must be positive.")
 
     if args_cli.record_env_videos:
         if args_cli.record_env_video_width <= 0 or args_cli.record_env_video_height <= 0:
@@ -852,19 +963,53 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
     env = RslRlVecEnvWrapper(env, clip_actions=agent_cfg.clip_actions)
 
     print(f"[PLAY] action layout validated: total={env.num_actions}")
+    if args_cli.secondary_checkpoint and env.num_actions != 12:
+        raise RuntimeError(
+            f"Dual-policy inference requires a 12-D environment, but the environment exposes {env.num_actions}."
+        )
 
     print(f"[INFO]: Loading model checkpoint from: {resume_path}")
-    # load previously trained model
-    if agent_cfg.class_name == "OnPolicyRunner":
+    # Load either one native policy or two independent 6-D policies sharing a
+    # single 12-D physics environment.
+    right_runner = None
+    right_policy = None
+    if args_cli.secondary_checkpoint:
+        if agent_cfg.class_name != "OnPolicyRunner":
+            raise ValueError("Dual-policy trajectory inference currently supports OnPolicyRunner checkpoints only.")
+        left_env_view = _SingleArmPolicyEnv(env, arm_index=0)
+        right_env_view = _SingleArmPolicyEnv(env, arm_index=1)
+        runner = OnPolicyRunner(
+            left_env_view,
+            _policy_cfg_for_center(agent_cfg, args_cli.left_policy_center_y),
+            log_dir=None,
+            device=agent_cfg.device,
+        )
+        runner.load(resume_path)
+        right_resume_path = retrieve_file_path(args_cli.secondary_checkpoint)
+        right_runner = OnPolicyRunner(
+            right_env_view,
+            _policy_cfg_for_center(agent_cfg, args_cli.right_policy_center_y),
+            log_dir=None,
+            device=agent_cfg.device,
+        )
+        right_runner.load(right_resume_path)
+        policy = runner.get_inference_policy(device=env.unwrapped.device)
+        right_policy = right_runner.get_inference_policy(device=env.unwrapped.device)
+        print(
+            "[DUAL_POLICY] loaded independent policies: "
+            f"left={resume_path}, right={right_resume_path}, handoff_y={args_cli.dual_handoff_y:.5f}",
+            flush=True,
+        )
+    elif agent_cfg.class_name == "OnPolicyRunner":
         runner = OnPolicyRunner(env, agent_cfg.to_dict(), log_dir=None, device=agent_cfg.device)
     elif agent_cfg.class_name == "DistillationRunner":
         runner = DistillationRunner(env, agent_cfg.to_dict(), log_dir=None, device=agent_cfg.device)
     else:
         raise ValueError(f"Unsupported runner class: {agent_cfg.class_name}")
-    runner.load(resume_path)
-
-    # obtain the trained policy for inference
-    policy = runner.get_inference_policy(device=env.unwrapped.device)
+    if not args_cli.secondary_checkpoint:
+        runner.load(resume_path)
+        # obtain the trained policy for inference
+        policy = runner.get_inference_policy(device=env.unwrapped.device)
 
     # extract the neural network module
     # we do this in a try-except to maintain backwards compatibility.
@@ -977,6 +1122,17 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
     final_d_buffer = torch.zeros((env.num_envs, test_time), dtype=torch.float32, device=env.device)
     delta_d_buffer = torch.zeros((env.num_envs, test_time), dtype=torch.float32, device=env.device)
     episode_start_d_buffer = mdp.get_grasp_implicit_dist(env.unwrapped, planar=True, ignore_translation=True)
+    reverse_handoff = args_cli.dual_handoff_direction == "right_to_left"
+    right_arm_active = torch.full(
+        (env.num_envs,), reverse_handoff, dtype=torch.bool, device=env.device
+    )
+    handoff_done = torch.zeros(env.num_envs, dtype=torch.bool, device=env.device)
+    return_arm_name = "robot_2" if reverse_handoff else "robot"
+    return_action_name = "arm_action_2" if reverse_handoff else "arm_action"
+    return_robot = env.unwrapped.scene[return_arm_name]
+    arm_return_active = torch.zeros(env.num_envs, dtype=torch.bool, device=env.device)
+    arm_return_step = torch.zeros(env.num_envs, dtype=torch.long, device=env.device)
+    arm_return_start = torch.zeros_like(return_robot.data.joint_pos)
     # simulate environment
     while simulation_app.is_running():
         start_time = time.time()
@@ -984,10 +1140,67 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
         with torch.inference_mode():
             if trajectory_controller is not None:
                 trajectory_controller.update_target_and_observation(obs)
-            # agent stepping
-            actions = policy(obs)
-            if isinstance(actions, tuple):
-                actions = actions[0]
+            # Agent stepping. In dual-policy mode each checkpoint remains a
+            # normal 6-D single-arm policy; only the environment-facing tensor
+            # is composed into [left 6-D, right 6-D].
+            if right_policy is not None:
+                left_actions = policy(_single_arm_observations(obs, arm_index=0))
+                right_actions = right_policy(_single_arm_observations(obs, arm_index=1))
+                if isinstance(left_actions, tuple):
+                    left_actions = left_actions[0]
+                if isinstance(right_actions, tuple):
+                    right_actions = right_actions[0]
+                object_y = (
+                    env.unwrapped.scene["object"].data.root_pos_w[:, 1]
+                    - env.unwrapped.scene.env_origins[:, 1]
+                )
+                crossing = (
+                    object_y <= args_cli.dual_handoff_y
+                    if reverse_handoff
+                    else object_y >= args_cli.dual_handoff_y
+                )
+                newly_handed_off = (~handoff_done) & crossing
+                if torch.any(newly_handed_off):
+                    handoff_env_ids = torch.nonzero(newly_handed_off, as_tuple=False).flatten()
+                    arm_return_start[handoff_env_ids] = return_robot.data.joint_pos[handoff_env_ids]
+                    arm_return_step[handoff_env_ids] = 0
+                    arm_return_active[handoff_env_ids] = True
+                    right_arm_active[handoff_env_ids] = not reverse_handoff
+                    handoff_done[handoff_env_ids] = True
+                    print(
+                        f"[DUAL_HANDOFF] {'left' if reverse_handoff else 'right'} arm took control; "
+                        f"{'right' if reverse_handoff else 'left'} arm starting smooth return "
+                        f"over {args_cli.handoff_return_steps} steps for envs="
+                        f"{handoff_env_ids.detach().cpu().tolist()}",
+                        flush=True,
+                    )
+                # Handoff is latched for the rest of the episode. Object motion
+                # near the boundary therefore cannot switch control back and forth.
+                right_active = right_arm_active
+                left_active = ~right_arm_active
+                left_actions = left_actions * left_active.unsqueeze(1)
+                right_actions = right_actions * right_active.unsqueeze(1)
+                actions = torch.cat((left_actions, right_actions), dim=-1)
+                _advance_arm_return(
+                    env,
+                    return_arm_name,
+                    return_action_name,
+                    arm_return_active,
+                    arm_return_start,
+                    arm_return_step,
+                    args_cli.handoff_return_steps,
+                )
+                if debug_step % debug_every == 0:
+                    print(
+                        "[DUAL_HANDOFF] "
+                        f"step={debug_step} object_y={object_y[0].item():.4f} "
+                        f"active={'right' if right_active[0].item() else 'left'}",
+                        flush=True,
+                    )
+            else:
+                actions = policy(obs)
+                if isinstance(actions, tuple):
+                    actions = actions[0]
             if actions.shape[-1] != env.num_actions:
                 raise RuntimeError(
                     f"Inference policy produced {actions.shape[-1]} actions; expected {env.num_actions}"
@@ -1083,6 +1296,10 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
                 sucess_buffer[count_mask] += success_env[count_mask].to(dtype=sucess_buffer.dtype)
                 episode_step_buffer[done_mask] = 0
                 episode_start_d_buffer[done_mask] = 0.0
+                right_arm_active[done_mask] = reverse_handoff
+                handoff_done[done_mask] = False
+                arm_return_active[done_mask] = False
+                arm_return_step[done_mask] = 0
                 if trajectory_controller is not None:
                     continuing_done = done_mask & (total_buffer < test_time)
                     if torch.any(continuing_done):

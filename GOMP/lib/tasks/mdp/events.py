@@ -126,13 +126,6 @@ def reset_object_target_state(
     obj_to_w[:, :3, :3] = obj_rotmat
     obj_to_w[:, :3, 3] = obj_pos
 
-    grasps = env.pre_computed_grasps[env_ids]
-    idx = torch.randint(grasps.shape[1], (grasps.shape[0],), device=grasps.device)
-    grasp_to_obj = grasps[torch.arange(grasps.shape[0]), idx]  # [N, 4, 4]
-
-    # apply obj pose to grasp
-    grasp_to_w = obj_to_w @ grasp_to_obj
-
     if env.configured_target_quat is not None:
         # JSON orientations are absolute object orientations in the environment/world frame.
         configured_quat = env.configured_target_quat[env_ids]
@@ -141,6 +134,11 @@ def reset_object_target_state(
         configured_obj_to_w[:, :3, :3] = configured_rotmat
         T = configured_obj_to_w @ torch.linalg.inv(obj_to_w)
     else:
+        grasps = env.pre_computed_grasps[env_ids]
+        idx = torch.randint(grasps.shape[1], (grasps.shape[0],), device=grasps.device)
+        grasp_to_obj = grasps[torch.arange(grasps.shape[0]), idx]  # [N, 4, 4]
+        grasp_to_w = obj_to_w @ grasp_to_obj
+
         rot_180_x = torch.tensor([[1, 0, 0, 0], [0, -1, 0, 0], [0, 0, -1, 0], [0, 0, 0, 1]],
                                  dtype=torch.float32,
                                  device=asset.device).unsqueeze(0).repeat(len(env_ids), 1, 1)
@@ -164,8 +162,10 @@ def reset_object_target_state(
             matrix_stable_align[:, :3, :3] = rotmat_stable_align
             T = matrix_stable_align @ T
 
-    target_grasp = T @ grasp_to_w
     target_obj_T = T @ obj_to_w
+    # With a JSON goal there is no grasp to transform; retain the goal-object
+    # transform for compatibility with callers of target_grasp.
+    target_grasp = target_obj_T.clone() if env.configured_target_quat is not None else T @ grasp_to_w
     target_obj_rotmat = target_obj_T[:, :3, :3]
     target_obj_quat = math_utils.quat_from_matrix(target_obj_rotmat)
 

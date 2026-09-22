@@ -143,9 +143,58 @@ class ClippedDifferentialInverseKinematicsActionCfg(DifferentialInverseKinematic
 @configclass
 class FrankaGOMPEnv(GOMPEnvCfg):
 
+    def _load_second_robot(self, robot_cfg: ArticulationCfg):
+        """Clone the configured Franka as the second independently controlled arm."""
+        second_pos = _env_vec3("GOMP_SECOND_ROBOT_POS", [0.0, 0.9525, 0.0])
+        second_rot = _env_vec4("GOMP_SECOND_ROBOT_ROT_WXYZ", [1.0, 0.0, 0.0, 0.0])
+        second_robot_cfg = robot_cfg.replace(prim_path="{ENV_REGEX_NS}/Robot_2")
+        second_robot_cfg.init_state.pos = second_pos
+        second_robot_cfg.init_state.rot = second_rot
+        self.scene.robot_2 = second_robot_cfg
+        self.events.reset_robot_2 = EventTermCfg(
+            func=mdp.reset_robot_to_default,
+            mode="reset",
+            params={
+                "asset_cfg": SceneEntityCfg("robot_2"),
+                "reset_joint_targets": True,
+                "reset_type": "default",
+            },
+        )
+        print(
+            "[INFO] Loaded second robot: "
+            f"prim={{ENV_REGEX_NS}}/Robot_2 pos={second_pos} rot_wxyz={second_rot}"
+        )
+
+    def _load_second_ee_frame(
+        self,
+        base_prim_path: str,
+        target_prim_path: str,
+        ee_frame_offset: OffsetCfg,
+    ):
+        marker_cfg = FRAME_MARKER_CFG.copy()
+        marker_cfg.markers["frame"].scale = (0.1, 0.1, 0.1)
+        marker_cfg.prim_path = "/Visuals/FrameTransformer_2"
+        self.scene.ee_frame_2 = FrameTransformerCfg(
+            prim_path=base_prim_path,
+            debug_vis=self.ee_debug_vis,
+            visualizer_cfg=marker_cfg,
+            target_frames=[
+                FrameTransformerCfg.FrameCfg(
+                    prim_path=target_prim_path,
+                    name="end_effector_2",
+                    offset=ee_frame_offset,
+                ),
+            ],
+        )
+
+    def _load_second_arm_action(self):
+        """Use action layout [robot 0:6, robot_2 6:12]."""
+        self.actions.arm_action_2 = self.actions.arm_action.replace(asset_name="robot_2")
+
     def _load_robot_custom(self):
         # Set Franka as robot
         self.scene.robot = FRANKA_PANDA_CFG_CUSTOM.replace(prim_path="{ENV_REGEX_NS}/Robot")
+        self._load_second_robot(self.scene.robot)
         # Set actions for the specific robot type (franka)
 
         # this is specific to specific ursd/usd
@@ -171,6 +220,7 @@ class FrankaGOMPEnv(GOMPEnvCfg):
                 (max_pos, max_pos, max_pos, max_ori, max_ori, max_ori)  # max values
             ),
         )
+        self._load_second_arm_action()
 
         # Listens to the required transforms
         marker_cfg = FRAME_MARKER_CFG.copy()
@@ -188,6 +238,11 @@ class FrankaGOMPEnv(GOMPEnvCfg):
                     offset=ee_offset,
                 ),
             ],
+        )
+        self._load_second_ee_frame(
+            base_prim_path="{ENV_REGEX_NS}/Robot_2/panda_link0",
+            target_prim_path="{ENV_REGEX_NS}/Robot_2/panda_link7",
+            ee_frame_offset=ee_offset,
         )
 
     def _load_robot(self):
@@ -231,6 +286,15 @@ class FrankaGOMPEnv(GOMPEnvCfg):
             if not robot_root.startswith("/"):
                 robot_root = f"/{robot_root}"
             ROBOT_CFG.articulation_root_prim_path = robot_root
+            robot_pos = _env_vec3("GOMP_ROBOT_POS", [0.0, 0.0, 0.0])
+            robot_rot = _env_vec4("GOMP_ROBOT_ROT_WXYZ", [1.0, 0.0, 0.0, 0.0])
+            robot_rot_norm = math.sqrt(sum(value * value for value in robot_rot))
+            if robot_rot_norm <= 1e-8:
+                raise ValueError("GOMP_ROBOT_ROT_WXYZ must be a non-zero quaternion")
+            robot_rot = [value / robot_rot_norm for value in robot_rot]
+            ROBOT_CFG.init_state.pos = tuple(robot_pos)
+            ROBOT_CFG.init_state.rot = tuple(robot_rot)
+            print(f"[INFO] Robot base pose: pos={tuple(robot_pos)}, rot_wxyz={tuple(robot_rot)}")
             ROBOT_CFG.init_state.joint_pos.pop("panda_finger_joint.*", None)
             ROBOT_CFG.actuators.pop("panda_hand", None)
             ROBOT_CFG.init_state.joint_pos["finger_joint"] = robotiq_closed_pos
@@ -247,6 +311,7 @@ class FrankaGOMPEnv(GOMPEnvCfg):
                 damping=float(os.environ.get("GOMP_ROBOTIQ_DAMPING", "1000.0")),
             )
             self.scene.robot = ROBOT_CFG
+            self._load_second_robot(ROBOT_CFG)
 
             ee_offset_pos = _env_vec3("GOMP_EE_OFFSET_POS", [0.0, 0.0, 0.14])
             ee_offset = OffsetCfg(pos=ee_offset_pos)
@@ -270,6 +335,7 @@ class FrankaGOMPEnv(GOMPEnvCfg):
                     (max_pos, max_pos, max_pos, max_ori, max_ori, max_ori),
                 ),
             )
+            self._load_second_arm_action()
 
             marker_cfg = FRAME_MARKER_CFG.copy()
             marker_cfg.markers["frame"].scale = (0.1, 0.1, 0.1)
@@ -286,12 +352,18 @@ class FrankaGOMPEnv(GOMPEnvCfg):
                     ),
                 ],
             )
+            self._load_second_ee_frame(
+                base_prim_path=f"{{ENV_REGEX_NS}}/Robot_2{robot_root}/panda_link0",
+                target_prim_path=f"{{ENV_REGEX_NS}}/Robot_2{ee_target_prim}",
+                ee_frame_offset=ee_frame_offset,
+            )
             return
 
         # Set Franka as robot
         ROBOT_CFG = FRANKA_PANDA_HIGH_PD_CFG.replace(prim_path="{ENV_REGEX_NS}/Robot")
         ROBOT_CFG.init_state.joint_pos["panda_finger_joint.*"] = 0.00
         self.scene.robot = ROBOT_CFG
+        self._load_second_robot(ROBOT_CFG)
         # Set actions for the specific robot type (franka)
 
         # this is specific to specific ursd/usd
@@ -312,6 +384,7 @@ class FrankaGOMPEnv(GOMPEnvCfg):
                 (max_pos, max_pos, max_pos, max_ori, max_ori, max_ori)  # max values
             ),
         )
+        self._load_second_arm_action()
 
         # Listens to the required transforms
         marker_cfg = FRAME_MARKER_CFG.copy()
@@ -328,6 +401,11 @@ class FrankaGOMPEnv(GOMPEnvCfg):
                     offset=ee_offset,
                 ),
             ],
+        )
+        self._load_second_ee_frame(
+            base_prim_path="{ENV_REGEX_NS}/Robot_2/panda_link0",
+            target_prim_path="{ENV_REGEX_NS}/Robot_2/panda_hand",
+            ee_frame_offset=ee_offset,
         )
 
     def _mass_scale_dr(self, meta_data):
@@ -580,6 +658,41 @@ class FrankaGOMPEnv(GOMPEnvCfg):
         # post init of parent
         super().__post_init__()
 
+        # The initial-position curriculum is for training. Keep inference
+        # resets unchanged unless explicitly requested by the caller.
+        self.curriculum.initial_position.params["enabled"] = (
+            os.environ.get("GOMP_INIT_POS_CURRICULUM", "0") == "1"
+        )
+
+        operate_range_raw = os.environ.get("GOMP_OPERATE_RANGE")
+        if operate_range_raw is not None:
+            operate_range = [float(value.strip()) for value in operate_range_raw.split(",")]
+            if len(operate_range) != 4:
+                raise ValueError(
+                    "GOMP_OPERATE_RANGE must be xmin,ymin,xmax,ymax; "
+                    f"got: {operate_range_raw}"
+                )
+            xmin, ymin, xmax, ymax = operate_range
+            if xmin >= xmax or ymin >= ymax:
+                raise ValueError(f"GOMP_OPERATE_RANGE has invalid bounds: {operate_range_raw}")
+            self.obj_operate_range = [[xmin, ymin], [xmax, ymax]]
+
+        # Reset samples offsets from the object's configured start centre.
+        # Keep initial object-centre sampling aligned with the goal/green box,
+        # including when the operating range is overridden at launch.
+        initial_x = self.obj_begin_x
+        initial_y = float(os.environ.get("GOMP_OBJECT_BEGIN_Y", self.obj_begin_y))
+        object_init_pos_raw = os.environ.get("GOMP_OBJECT_INIT_POS")
+        if object_init_pos_raw:
+            initial_x, initial_y, _ = (float(value.strip()) for value in object_init_pos_raw.split(","))
+        xy_min, xy_max = self.obj_operate_range
+        self.events.reset_object_init_pose.params["pose_range"]["x"] = (
+            xy_min[0] - initial_x, xy_max[0] - initial_x
+        )
+        self.events.reset_object_init_pose.params["pose_range"]["y"] = (
+            xy_min[1] - initial_y, xy_max[1] - initial_y
+        )
+
         fixed_roll_deg = os.environ.get("GOMP_FIXED_ROLL_DEG")
         if fixed_roll_deg is not None:
             fixed_roll = float(fixed_roll_deg) * math.pi / 180.0
@@ -626,6 +739,17 @@ class FrankaGOMPEnv(GOMPEnvCfg):
             self._load_robot_custom()
         else:
             raise ValueError(f"Unknown robot type: {self.use_robot}")
+
+        # Keep dual-arm inference as the default, but allow the original
+        # six-action right-arm policy to be trained/evaluated in this branch.
+        if os.environ.get("GOMP_SINGLE_ARM", "0") == "1":
+            self.scene.robot_2 = None
+            self.scene.ee_frame_2 = None
+            self.actions.arm_action_2 = None
+            self.events.reset_robot_2 = None
+            self.observations.robot_state.joint_state_2 = None
+            self.observations.robot_state.ee_state_2 = None
+            self.observations.robot_state.last_action_2 = None
 
         # load object
         self._load_object()

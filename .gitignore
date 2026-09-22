@@ -35,6 +35,16 @@ assets/franka_base/*.zip
 events.out.tfevents.*
 *.tfevents.*
 
+# Local inference and training outputs
+/inference_env_videos.zip
+/inference_env_videos/
+/inference_logs/
+/jsrl_stage_c_logs/
+/jsrl_stage_d_logs/
+/terminal_logs/
+/training_terminal_logs/
+/trajectory_results/
+
 
 # Editor / OS noise
 .DS_Store

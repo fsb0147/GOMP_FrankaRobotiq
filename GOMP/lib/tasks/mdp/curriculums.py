@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import copy
 import torch
 from typing import TYPE_CHECKING, List, Optional
 
@@ -26,6 +27,55 @@ if TYPE_CHECKING:
     from lib.tasks.franka.franka_gomp_env_cfg import ClippedDifferentialIKAction
 
 
+class curricul_object_initial_position_range(ManagerTermBase):
+    """Expand reset XY offsets from the old easy range to the operating box."""
+
+    def __init__(self, cfg: CurriculumTermCfg, env: GOMPRLEnv):
+        super().__init__(cfg, env)
+        # Keep the saved environment configuration at the full-range setting;
+        # only the active event term is changed during training.
+        self._event_cfg = copy.deepcopy(env.event_manager.get_term_cfg(cfg.params["term_name"]))
+        pose_range = self._event_cfg.params["pose_range"]
+        # Preserve the configured full green-box range before changing the
+        # shared event configuration on the first environment reset.
+        self._full_x_offsets = tuple(float(value) for value in pose_range["x"])
+        self._full_y_offsets = tuple(float(value) for value in pose_range["y"])
+
+    def __call__(
+        self,
+        env: GOMPRLEnv,
+        env_ids: Sequence[int],
+        term_name: str,
+        enabled: bool,
+        start_steps: int,
+        end_steps: int,
+        start_x_offsets: tuple[float, float],
+        start_y_offsets: tuple[float, float],
+    ) -> float:
+        if not enabled:
+            return 1.0
+        if end_steps <= start_steps:
+            raise ValueError("Initial-position curriculum requires end_steps > start_steps")
+
+        progress = max(0.0, min(1.0, (env.common_step_counter - start_steps) / (end_steps - start_steps)))
+        pose_range = self._event_cfg.params["pose_range"]
+        for axis, start_offsets, full_offsets in (
+            ("x", start_x_offsets, self._full_x_offsets),
+            ("y", start_y_offsets, self._full_y_offsets),
+        ):
+            if not (full_offsets[0] <= start_offsets[0] <= start_offsets[1] <= full_offsets[1]):
+                raise ValueError(
+                    f"Initial-position curriculum {axis} offsets {start_offsets} "
+                    f"must lie within the full operating-box offsets {full_offsets}"
+                )
+            pose_range[axis] = tuple(
+                float(start + progress * (full - start))
+                for start, full in zip(start_offsets, full_offsets)
+            )
+        env.event_manager.set_term_cfg(term_name, self._event_cfg)
+        return progress
+
+
 class curricul_object_manip_success_stable_vel(ManagerTermBase):
 
     def __init__(self, cfg: CurriculumTermCfg, env: GOMPRLEnv):
@@ -34,6 +84,7 @@ class curricul_object_manip_success_stable_vel(ManagerTermBase):
         # obtain term configuration
         term_name = cfg.params["term_name"]
         self._term_cfg = env.termination_manager.get_term_cfg(term_name)
+        self._energy_term_cfg = env.reward_manager.get_term_cfg(cfg.params["energy_term_name"])
 
     def __call__(
         self,
@@ -42,13 +93,21 @@ class curricul_object_manip_success_stable_vel(ManagerTermBase):
         term_name: str,
         start_steps: int,
         end_steps: int,
+        energy_term_name: str = "energy_penalty",
+        energy_penalty_weight: float = -1e-4,
         start_lin_vel_threshold: float = 0.3,
         end_lin_vel_threshold: float = 0.01,
         start_ang_vel_threshold: float = 1.0,
         end_ang_vel_threshold: float = 0.1,
     ) -> float:
         # update term settings
-        if env.common_step_counter > start_steps:
+        curriculum_started = env.common_step_counter > start_steps
+        energy_weight = energy_penalty_weight if curriculum_started else 0.0
+        if self._energy_term_cfg.weight != energy_weight:
+            self._energy_term_cfg.weight = energy_weight
+            env.reward_manager.set_term_cfg(energy_term_name, self._energy_term_cfg)
+
+        if curriculum_started:
             # tune termination thresholds over time through the params dict
             self._term_cfg.params["stable_velocity"] = True
             scale = (min(env.common_step_counter, end_steps) - start_steps) / (end_steps - start_steps)

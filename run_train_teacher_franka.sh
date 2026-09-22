@@ -43,6 +43,13 @@ export TERM="${TERM:-xterm}"
 export GOMP_ROBOT_USD="${GOMP_ROBOT_USD:-/home/shubao/isaaclab510/IsaacLab/test_GOMP/beifen/GOMP_Robotiq/assets/franka_base/gomp_franka_robotiq_8axis_deletemimic.usd}"
 export GOMP_ROBOT_ARTICULATION_ROOT="${GOMP_ROBOT_ARTICULATION_ROOT:-/franka}"
 export GOMP_ROBOTIQ_HAS_MIMIC="${GOMP_ROBOTIQ_HAS_MIMIC:-0}"
+export GOMP_ROBOT_POS="${GOMP_ROBOT_POS:-0.0,0.9525,0.0}"
+export GOMP_ROBOT_ROT_WXYZ="${GOMP_ROBOT_ROT_WXYZ:-1.0,0.0,0.0,0.0}"
+export GOMP_SINGLE_ARM=1
+export GOMP_INIT_POS_CURRICULUM="${GOMP_INIT_POS_CURRICULUM:-1}"
+# Object reset centre in the right-arm work area. The reset event derives
+# its XY offsets from the configured operating box.
+export GOMP_OBJECT_BEGIN_Y="${GOMP_OBJECT_BEGIN_Y:-0.9525}"
 export GOMP_TABLE_USD="${GOMP_TABLE_USD:-/home/shubao/share/Franka/base/franka_lab/lab_table.usd}"
 export GOMP_TABLE_HEIGHT="${GOMP_TABLE_HEIGHT:-0.116}"
 export GOMP_OBJECT_FILE="${GOMP_OBJECT_FILE:-/home/shubao/isaaclab510/IsaacLab/test_GOMP/beifen/GOMP_Robotiq/GOMP/data/GOMP_USD/seen_custom.json}"

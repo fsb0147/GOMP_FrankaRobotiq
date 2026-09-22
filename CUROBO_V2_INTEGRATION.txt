@@ -1,0 +1,174 @@
+cuRoboV2 接入 GOMP_Robotiq 工程说明
+==================================
+
+本文目标
+--------
+在当前 Isaac Lab 的 Franka/Robotiq 场景中，使用 cuRoboV2 生成避障关节轨迹，
+并由 Isaac Lab 执行。第一阶段只做单臂、单环境、静态障碍物、单个 TCP 目标；
+通过验收后，再扩展到抓取、动态障碍物和批量实验。
+
+一、当前工程与版本边界
+----------------------
+1. 当前启动入口是 run_teacher_inference.sh，仿真机器人默认是
+   assets/franka_base/gomp_franka_robotiq_8axis_deletemimic.usd。
+2. 机械臂关节为 panda_joint1 至 panda_joint7，Robotiq 主关节为 finger_joint。
+   以仿真运行时的 robot.joint_names 为最终依据，不要假设关节数组的顺序。
+3. GOMP/lib/tasks/franka/franka_gomp_env_cfg.py 中，TCP 默认相对
+   panda_hand 平移 (0, 0, 0.14) 米；实际值可由 GOMP_EE_OFFSET_POS 覆盖。
+4. GOMP/lib/tasks/gomp_env_cfg.py 中 sim.dt = 1/80 秒，decimation = 8，
+   因此环境动作周期为 0.1 秒。规划轨迹按其时间戳插值后再执行。
+5. 当前 Isaac Lab Python 可导入 cuRobo 0.7.7.post1.dev5；Isaac Lab 自带的
+   isaaclab_mimic.motion_planners.curobo.CuroboPlanner 使用旧版 MotionGen API。
+   cuRoboV2 使用 MotionPlanner API，不能直接替换旧版模块的 import。
+6. GOMP/scripts/play_ppo.py 中 --trajectory_file 模式跟踪二维 waypoints_xy，
+   不能用于执行 V2 的完整关节轨迹，需要新增独立的执行入口。
+
+二、推荐结构
+------------
+先用两个进程接入，以免改变 Isaac Sim 自带 Python 中的 cuRobo 版本和依赖：
+
+  Isaac Lab 进程                       cuRoboV2 进程
+  读取关节状态、TCP 目标和场景   ->   建模、避障规划
+  按时间插值并执行关节轨迹       <-   返回关节名、轨迹、步长和状态
+
+第一版使用 JSON 请求文件和结果文件即可验证数据接口。完成单环境闭环后，
+可将 V2 进程改为常驻服务，通过本机 socket 传递请求，避免每次初始化和 warmup。
+所有文件和服务协议都应保留机器人模型版本、cuRobo 提交号和坐标系说明。
+
+建议新增文件：
+  GOMP/curobo_v2/robot/franka_robotiq.urdf
+  GOMP/curobo_v2/robot/franka_robotiq.yml
+  GOMP/curobo_v2/world/gomp_world.yml
+  GOMP/curobo_v2/plan_request.py      V2 环境中的规划入口
+  GOMP/scripts/play_curobo_v2.py       Isaac Lab 环境中的状态采集与轨迹执行
+  run_curobo_v2.sh                     单环境启动脚本
+
+三、安装 V2 并固定版本
+----------------------
+在独立目录克隆官方仓库，并记录实际使用的提交号：
+
+  git clone https://github.com/NVlabs/curobo.git /path/to/curobo-v2
+  cd /path/to/curobo-v2
+  git rev-parse HEAD
+  uv venv --python 3.11 .venv
+  source .venv/bin/activate
+  uv pip install '.[cu12-torch]'
+  python -c 'import curobo; print(curobo.__version__)'
+  python -m curobo.examples.getting_started.motion_planning --mode pose
+
+以上是 CUDA 12 的新虚拟环境安装示例。若驱动和工具链对应 CUDA 13，
+按官方安装文档改用 [cu13-torch]。安装前用 nvidia-smi 核对 GPU 和驱动；
+不要仅凭 Isaac Lab 所带 PyTorch 的 CUDA 版本推断主机驱动是否满足要求。
+如果需要在已有 PyTorch 环境安装，参考官方文档的 [cu12] 或 [cu13] 选项。
+验收标准是官方 pose 示例成功生成轨迹。A 阶段已于 2026-09-21 在
+.runtime_cache/curobo_v2 的独立环境中完成，记录见
+CUROBO_V2_STAGE_A_ACCEPTANCE.txt；当前 Isaac Lab 环境的 cuRobo 未替换。
+
+四、制作与 USD 一致的机器人模型
+------------------------------
+1. 准备与当前 USD 相同的 Franka/Robotiq URDF 和网格资源。
+   当前工程只有 USD 资产；不能直接把 USD 路径填入 V2 的 URDF 模型配置。
+2. 核对 panda_joint1 至 panda_joint7 的关节轴、方向、限位、原点和连杆长度。
+   Robotiq 可以先固定在当前夹爪姿态，仅规划七个机械臂关节；碰撞模型仍应
+   包含夹爪的实体。需要规划开合时，再将 finger_joint 纳入活动关节。
+3. 在 V2 配置中定义与 GOMP 相同的 TCP。当前 GOMP TCP 相对 panda_hand
+   默认为 (0, 0, 0.14) 米。若 V2 的目标帧选 panda_hand，必须把目标 TCP
+   变换到 panda_hand；若目标帧定义为 TCP，则避免重复应用 0.14 米偏移。
+4. 用 V2 的 build_robot_model 示例生成和检查碰撞球、自碰撞配置。检查
+   手爪、手腕与桌面附近的覆盖是否足够，再保存为工程内的版本化配置。
+5. 进行 FK 对齐：给两侧输入同一组七轴角度，比较 TCP 世界位姿。
+   误差过大时先检查基座、关节方向、四元数顺序和 TCP，再调规划参数。
+
+官方模型示例：
+  https://github.com/NVlabs/curobo/blob/main/curobo/examples/getting_started/build_robot_model.py
+
+五、坐标系与请求数据
+--------------------
+每次请求至少包含：
+  schema_version            请求格式版本
+  robot_model_revision      当前 URDF/YAML 的版本或哈希
+  start_joint_names         起始关节名列表
+  start_joint_positions_rad 对应的关节角，单位 rad
+  base_pose_world           机器人基座在世界系下的位置与 wxyz 四元数
+  goal_tcp_pose_world       目标 TCP 在世界系下的位置与 wxyz 四元数
+  obstacles                桌面、物体及障碍物的几何、尺寸和世界位姿
+
+位置单位统一为米；四元数明确采用 (w, x, y, z)。如果 V2 机器人模型以
+机器人基座为根，规划前按当前实测基座位姿把目标和障碍物从世界系变换到
+机器人基座系。仿真场景有多个 env 时，还要处理 env_origin；首版固定
+num_envs=1，并记录用于变换的实际基座位姿。
+
+场景建模建议先用桌面的 cuboid 和障碍物的保守 cuboid 验证闭环，再加入
+真实 mesh。动态障碍物每次规划前更新位姿。规划碰撞场景应排除机器人本体、
+可视化标记和无关环境的 prim。单纯加载 USD 不会让 V2 自动识别碰撞体；
+需要显式构造 V2 的 scene_model 或更新其 scene_collision_checker。
+
+六、V2 规划调用
+----------------
+以下是调用骨架，具体 GoalToolPose 形状和配置键以固定提交的官方示例为准：
+
+  from curobo.motion_planner import MotionPlanner, MotionPlannerCfg
+  from curobo.types import GoalToolPose, JointState
+
+  cfg = MotionPlannerCfg.create(
+      robot="franka_robotiq.yml",
+      scene_model="gomp_world.yml",
+  )
+  planner = MotionPlanner(cfg)
+  planner.warmup(enable_graph=True, num_warmup_iterations=5)
+
+  # 按 planner.joint_names 重排仿真关节角，构造 start_state。
+  # 将目标 TCP 转换到规划器使用的坐标系和 tool frame，构造 goal_pose。
+  result = planner.plan_pose(goal_pose, start_state)
+  if result is None or not result.success.any():
+      raise RuntimeError("cuRoboV2 规划失败")
+  trajectory = result.get_interpolated_plan()
+  interpolation_dt = planner.trajopt_solver.config.interpolation_dt
+
+应返回 trajectory.joint_names、trajectory.position、interpolation_dt 和
+success。规划失败时记录失败状态，不要给 Isaac Lab 发送上一条成功轨迹。
+动态场景可在规划前更新障碍物位姿；不要复用过期碰撞场景。
+
+V2 官方运动规划示例：
+  https://github.com/NVlabs/curobo/blob/main/curobo/examples/getting_started/motion_planning.py
+
+七、在 Isaac Lab 中执行
+----------------------
+1. 新建 play_curobo_v2.py，复用本项目任务注册和环境配置，但执行时使用
+   关节位置目标，而不是 PPO 的六维末端增量动作。
+2. 仿真 reset 后读取 robot.joint_names 和 robot.data.joint_pos；严格按
+   V2 返回的关节名建立映射，不把 finger_joint 当作第八个机械臂路点。
+3. 按轨迹原始时间间隔对七轴关节角插值，并在每个 0.1 秒环境动作周期发送
+   目标。需要更细执行频率时，在仿真子步中发送目标并保持时间一致。
+4. 每步记录目标和实测关节角、目标和实测 TCP、最小障碍距离、碰撞及用时。
+   执行结束检查最终误差和碰撞，而不只检查 V2 返回的 success。
+5. 若规划输出含夹爪关节，单独映射夹爪控制；首版将夹爪保持固定姿态。
+
+八、建议的分阶段验收
+--------------------
+A. 官方 V2 pose 示例成功；记录版本和提交号。
+B. 自定义 Franka/Robotiq 模型的 FK 与 Isaac Lab 在多组关节角上对齐。
+C. 无障碍单目标规划成功，Isaac Lab 能按时间执行至目标。
+D. 桌面及单个障碍物加入碰撞场景，规划轨迹和仿真执行均无碰撞。
+E. 从 GOMP 目标位姿生成规划请求，记录多次任务成功率与误差。
+F. 需要抓取时，再接 V2 plan_grasp 的 approach、grasp、lift 三段轨迹，
+   同步 Robotiq 开合和被抓物的碰撞模型。
+
+九、当前数据需要核对
+--------------------
+GOMP/data/GOMP_USD/object_10_single.json 中 id 为 10，但 usd_path 与
+source_usd_path 均指向 /home/shubao/OM/Mesh/isaaclab_il/30/... 的物体 30。
+若要在物体 10 上验收，先确定真实 USD 路径并统一实验 ID。当前工程
+run_object30_curobo_candidate1_inference.sh 指向一个未见于仓库的轨迹
+JSON；脚本名称中的 curobo 不等于已执行 V2 规划。
+
+参考资料
+--------
+cuRoboV2 仓库：
+  https://github.com/NVlabs/curobo
+V2 安装：
+  https://nvlabs.github.io/curobo/latest/getting-started/installation.html
+V2 运动规划：
+  https://nvlabs.github.io/curobo/latest/getting-started/motion_planning.html
+V2 模型构建：
+  https://nvlabs.github.io/curobo/latest/getting-started/build_robot_model.html

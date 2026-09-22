@@ -36,13 +36,18 @@ class GOMPRLEnv(ManagerBasedRLEnv):
         if self.random_object_friction or self.random_table_friction:
             self._setup_material_buckets(cfg)
 
-        if self.use_dumped_grasp:
+        if self.configured_target_quat is not None:
+            # Configured goal orientations do not need sampled grasp poses.
+            # Avoid the grasp model, cache lookup, and first-run exit entirely.
+            self.pre_computed_grasps = None
+            print("[INFO] Target poses loaded from JSON; skipping grasp precomputation and cache.")
+        elif self.use_dumped_grasp:
             self._load_grasp_reference_dumped(cfg)
         else:
             assert False, "Recommend using dumped grasps for faster initialization and better reproducibility. (Set use_dumped_grasp to True)"
             self._load_grasp_reference(cfg)
 
-        if self.mirror_grasps:
+        if self.mirror_grasps and self.pre_computed_grasps is not None:
             pre_computed_grasps_mirrored = self.pre_computed_grasps.clone()
             # mirror 180 degrees along self Z axis
             rot_z_180 = torch.tensor([
@@ -103,6 +108,7 @@ class GOMPRLEnv(ManagerBasedRLEnv):
         self.object_semantic_id = None  # auto compute when first used
 
         self.previous_ee_state = None
+        self.previous_ee_state_2 = None
         self.previous_obj_state = None
 
     def _load_target_pose_config(self, cfg: GOMPEnvCfg):
@@ -297,6 +303,7 @@ class GOMPRLEnv(ManagerBasedRLEnv):
         self.table_height = cfg.table_height
         self.obj_default_height = cfg.obj_default_height
         self.obj_begin_x = cfg.obj_begin_x
+        self.obj_begin_y = float(os.environ.get("GOMP_OBJECT_BEGIN_Y", cfg.obj_begin_y))
         self.obj_init_z_offset = float(os.environ.get("GOMP_OBJECT_INIT_Z_OFFSET", "0.0"))
         object_init_pos_override = None
         object_init_pos_raw = os.environ.get("GOMP_OBJECT_INIT_POS")
@@ -331,7 +338,7 @@ class GOMPRLEnv(ManagerBasedRLEnv):
 
             if object_init_pos_override is None:
                 init_x = self.obj_begin_x
-                init_y = 0.0
+                init_y = self.obj_begin_y
                 init_z = self.table_height + self.obj_default_height - aabb[2] + self.obj_init_z_offset
             else:
                 init_x, init_y, init_z = object_init_pos_override
@@ -462,12 +469,15 @@ class GOMPRLEnv(ManagerBasedRLEnv):
             obj_pcd_from_mesh.append(torch.tensor(sampled_points, dtype=torch.float32, device=self.device))  # (512, 3)
 
             # grasp_pcd, _ = trimesh.sample.sample_surface_even(tri_mesh, self.num_points_grasp)
-            grasp_pcd, _ = trimesh.sample.sample_surface(tri_mesh, self.num_points_grasp)
-            obj_pcd_for_grasp.append(torch.tensor(grasp_pcd, dtype=torch.float32, device=self.device))  # (1000, 3)
+            if self.target_pose_file is None:
+                grasp_pcd, _ = trimesh.sample.sample_surface(tri_mesh, self.num_points_grasp)
+                obj_pcd_for_grasp.append(torch.tensor(grasp_pcd, dtype=torch.float32, device=self.device))  # (1000, 3)
 
         self.obj_init_states = torch.stack(object_init_state, dim=0)  # (num_envs, 13)
         self.obj_pcd_from_mesh = torch.stack(obj_pcd_from_mesh, dim=0)  # (num_envs, 512, 3)
-        self.obj_pcd_for_grasp = torch.stack(obj_pcd_for_grasp, dim=0)  # (num_envs, 1000, 3)
+        self.obj_pcd_for_grasp = (
+            torch.stack(obj_pcd_for_grasp, dim=0) if obj_pcd_for_grasp else None
+        )  # (num_envs, 1000, 3) only when grasps must be generated
         self.obj_bbox = torch.stack(obj_bbox, dim=0)  # (num_envs, 8, 3)
         self.obj_verts_list = verts_list
         self.obj_faces_list = faces_list
