@@ -167,6 +167,12 @@ parser.add_argument(
     default=30,
     help="Control steps used to return the left arm smoothly to its initial joint pose after handoff.",
 )
+parser.add_argument(
+    "--handoff_receiver_delay_steps",
+    type=int,
+    default=15,
+    help="Control steps to wait after handoff before the receiving arm starts executing its policy.",
+)
 # append RSL-RL cli arguments
 cli_args.add_rsl_rl_args(parser)
 # append AppLauncher cli args
@@ -884,6 +890,8 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
         env_cfg.events.reset_object_init_pose.params["pose_range"] = pose_range
     if args_cli.handoff_return_steps <= 0:
         raise ValueError("--handoff_return_steps must be positive.")
+    if args_cli.handoff_receiver_delay_steps < 0:
+        raise ValueError("--handoff_receiver_delay_steps must be non-negative.")
 
     if args_cli.record_env_videos:
         if args_cli.record_env_video_width <= 0 or args_cli.record_env_video_height <= 0:
@@ -1170,14 +1178,21 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
                     print(
                         f"[DUAL_HANDOFF] {'left' if reverse_handoff else 'right'} arm took control; "
                         f"{'right' if reverse_handoff else 'left'} arm starting smooth return "
-                        f"over {args_cli.handoff_return_steps} steps for envs="
+                        f"over {args_cli.handoff_return_steps} steps; receiving arm starts at "
+                        f"step {args_cli.handoff_receiver_delay_steps} for envs="
                         f"{handoff_env_ids.detach().cpu().tolist()}",
                         flush=True,
                     )
                 # Handoff is latched for the rest of the episode. Object motion
                 # near the boundary therefore cannot switch control back and forth.
-                right_active = right_arm_active
-                left_active = ~right_arm_active
+                # Before handoff, the original arm acts immediately. After handoff,
+                # hold the receiving policy still until the configured delay has
+                # elapsed while the original arm performs its smooth return.
+                receiver_ready = (~handoff_done) | (
+                    (arm_return_step + 1) >= args_cli.handoff_receiver_delay_steps
+                )
+                right_active = right_arm_active & receiver_ready
+                left_active = (~right_arm_active) & receiver_ready
                 left_actions = left_actions * left_active.unsqueeze(1)
                 right_actions = right_actions * right_active.unsqueeze(1)
                 actions = torch.cat((left_actions, right_actions), dim=-1)

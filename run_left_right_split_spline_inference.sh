@@ -31,6 +31,7 @@ else
 fi
 HANDOFF_Y="${HANDOFF_Y:-0.47625}"
 HANDOFF_RETURN_STEPS="${HANDOFF_RETURN_STEPS:-30}"
+HANDOFF_RECEIVER_DELAY_STEPS="${HANDOFF_RECEIVER_DELAY_STEPS:-15}"
 SPLINE_SAMPLES="${SPLINE_SAMPLES:-81}"
 LEFT_OPERATE_RANGE="${LEFT_OPERATE_RANGE:-0.2,-0.25,0.8,0.6}"
 RIGHT_OPERATE_RANGE="${RIGHT_OPERATE_RANGE:-0.2,0.3525,0.8,1.2025}"
@@ -127,6 +128,7 @@ printf '[HANDOFF] one continuous simulation: left=%s right=%s handoff_y=%s nomin
   --dual_handoff_y "$HANDOFF_Y" \
   --dual_handoff_direction "$DIRECTION" \
   --handoff_return_steps "$HANDOFF_RETURN_STEPS" \
+  --handoff_receiver_delay_steps "$HANDOFF_RECEIVER_DELAY_STEPS" \
   "${video_args[@]}"
 
 printf '[HANDOFF] complete. Results: %s\n' "$OUTPUT_DIR"
