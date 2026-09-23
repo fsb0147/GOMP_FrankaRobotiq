@@ -1,4 +1,3 @@
-import os
 from typing import List
 from dataclasses import MISSING
 import isaaclab.sim as sim_utils
@@ -160,38 +159,28 @@ class CommandsCfg:
 @configclass
 class RewardsAutoCfg():
     """Reward terms for the MDP."""
-    reaching_object = RewTerm(func=mdp.bimanual_reach_object_potential,
-                              params={
-                                  "object_cfg": SceneEntityCfg("object"),
-                                  "ee_frame_cfg": SceneEntityCfg("ee_frame"),
-                                  "ee_frame_cfg_2": SceneEntityCfg("ee_frame_2"),
-                                  "k_1": 0.3,
-                                  "k_2": 200.0,
-                              },
-                              weight=0.2)
+    reaching_object = RewTerm(
+        func=mdp.max_bimanual_reach_object_potential,
+        params={
+            "object_cfg": SceneEntityCfg("object"),
+            "ee_frame_cfg": SceneEntityCfg("ee_frame"),
+            "ee_frame_cfg_2": SceneEntityCfg("ee_frame_2"),
+            "previous_ee_state_attr": "previous_ee_state",
+            "previous_ee_state_attr_2": "previous_ee_state_2",
+            "use_potential": True,
+            "k_1": 0.3,
+            "k_2": 200.0,
+        },
+        weight=0.2,
+    )
 
     manip_object = RewTerm(func=mdp.manip_object_auto_softsticky,
                            params={
                                "object_cfg": SceneEntityCfg("object"),
-                               "ee_frame_cfg": SceneEntityCfg("ee_frame"),
-                               "ee_frame_cfg_2": SceneEntityCfg("ee_frame_2"),
                                "ignore_position": False,
                                "k_1": 0.3,
                                "k_2": 200.0,
                                "use_soft_set_goal": True,
-                               "require_bimanual_contact": True,
-                               "contact_enter_threshold": float(
-                                   os.environ.get("GOMP_CONTACT_ENTER_THRESHOLD", "0.018")
-                               ),
-                               "contact_exit_threshold": float(
-                                   os.environ.get("GOMP_CONTACT_EXIT_THRESHOLD", "0.023")
-                               ),
-                               "contact_confirm_steps": int(
-                                   os.environ.get("GOMP_CONTACT_CONFIRM_STEPS", "1")
-                               ),
-                               "bimanual_contact_bonus": float(
-                                   os.environ.get("GOMP_BIMANUAL_CONTACT_BONUS", "0.1")
-                               ),
                            },
                            weight=1.0)
 
@@ -241,7 +230,6 @@ class TerminationsAutoCfg():
                                         "ang_vel_threshold": 0.1,
                                         "stable_time": False,
                                         "success_steps": 5,
-                                        "require_bimanual_contact": True,
                                     })
 
 
@@ -260,7 +248,6 @@ class TerminationsAutoActionCfg(TerminationsAutoCfg):
                                         "ang_vel_threshold": 0.1,
                                         "stable_time": False,
                                         "success_steps": 5,
-                                        "require_bimanual_contact": True,
                                     })
 
 
@@ -279,7 +266,6 @@ class TerminationsAutoPLAYCfg(TerminationsAutoCfg):
                                         "ang_vel_threshold": 0.1,
                                         "stable_time": False,
                                         "success_steps": 5,
-                                        "require_bimanual_contact": True,
                                     })
 
 
@@ -303,7 +289,7 @@ class EventAutoCfg():
         params={
             "pose_range": {
                 "x": (-0.3, 0.3),
-                "y": (0.3525, 0.6),
+                "y": (-0.25, 1.2025),
                 "z": (0.0, 0.0),
                 # "roll": (-math.pi, math.pi),
                 # "pitch": (-math.pi, math.pi),
@@ -338,15 +324,27 @@ class EventAutoCfg():
 @configclass
 class CurriculumAutoCfg:
     """Curriculum terms for the MDP."""
+    cross_zone_ratio = CurrTerm(
+        func=mdp.curricul_cross_workspace_ratio,
+        params={
+            "switch_steps": 150000,
+            "release_steps": 300000,
+            "early_ratio": 0.20,
+            "late_ratio": 0.80,
+        },
+    )
+
     stable_vel = CurrTerm(func=mdp.curricul_object_manip_success_stable_vel,
                           params={
                               "term_name": "object_manip_success",
-                              "start_steps": 50000,
-                              "end_steps": 150000,
+                              "start_steps": 300000,
+                              "end_steps": 500000,
                               "start_lin_vel_threshold": 0.3,
                               "end_lin_vel_threshold": 0.01,
                               "start_ang_vel_threshold": 1.2,
                               "end_ang_vel_threshold": 0.1,
+                              "energy_term_names": ("energy_penalty", "energy_penalty_2"),
+                              "energy_active_weight": -1e-4,
                           })
 
 
@@ -405,9 +403,15 @@ class GOMPEnvCfg(ManagerBasedRLEnvCfg):
         [-0.3, -torch.pi / 6, -0.2, -2.7432, -0.3335, 1.5269, -torch.pi / 2, 0.0, 0.0],
         [0.3, -torch.pi / 12, 0.2, -1.5237, 0.3335, 2.5744, torch.pi / 2, 0.0, 0.0],
     ]
-    obj_operate_range: List[List[float]] = [[0.2, 0.3525], [0.8, 0.6]]
+    obj_operate_range: List[List[float]] = [[0.2, -0.25], [0.8, 1.2025]]
     obj_default_height: float = 0.2  # default height to init object above table before computing z axis
     obj_begin_x: float = 0.5
+    workspace_left_max_y: float = 0.3525
+    workspace_right_min_y: float = 0.60
+    cross_task_ratio_early: float = 0.20
+    cross_task_ratio_late: float = 0.80
+    cross_task_switch_steps: int = 150000
+    cross_task_release_steps: int = 300000
     num_points: int = 512
     num_points_grasp: int = 1000
     table_height: float = TABLE_HEIGHT

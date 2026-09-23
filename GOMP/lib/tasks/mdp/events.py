@@ -96,6 +96,28 @@ def reset_friction(
     env._randomize_material_properties(env_ids)  # type: ignore
 
 
+def _sample_workspace_y(env: GOMPRLEnv, use_left: torch.Tensor) -> torch.Tensor:
+    """Sample Y from one exclusive arm workspace, excluding the overlap band."""
+    y_min = float(env.obj_operate_range["min"][1])
+    y_max = float(env.obj_operate_range["max"][1])
+    random = torch.rand(use_left.shape[0], device=env.device)
+    left_y = y_min + random * (env.workspace_left_max_y - y_min)
+    right_y = env.workspace_right_min_y + random * (y_max - env.workspace_right_min_y)
+    return torch.where(use_left, left_y, right_y)
+
+
+def _sample_workspace_task_type(env: GOMPRLEnv, env_ids: torch.Tensor) -> None:
+    """Sample balanced LL/RR/LR/RL classes at the scheduled cross-zone ratio."""
+    ratio = (
+        env.cross_task_ratio_early
+        if env.common_step_counter < env.cross_task_switch_steps
+        else env.cross_task_ratio_late
+    )
+    direction = torch.randint(0, 2, (len(env_ids),), device=env.device)
+    is_cross = torch.rand(len(env_ids), device=env.device) < ratio
+    env.workspace_task_type[env_ids] = direction + 2 * is_cross.to(torch.long)
+
+
 def reset_rigid_object_to_default(
         env: GOMPRLEnv,
         env_ids: torch.Tensor,
@@ -172,6 +194,10 @@ def reset_object_target_state(
         xy_max = env.obj_operate_range["max"]
         xy_range_diff = xy_max - xy_min
         target_obj_xy = xy_min + torch.rand((len(env_ids), 2), device=asset.device) * xy_range_diff
+        if env.common_step_counter < env.cross_task_release_steps:
+            task_type = env.workspace_task_type[env_ids]
+            target_on_left = (task_type == 0) | (task_type == 3)
+            target_obj_xy[:, 1] = _sample_workspace_y(env, target_on_left)
     else:
         target_obj_xy = env.obj_init_position[env_ids]  # (N, 2)
 
@@ -220,6 +246,8 @@ def reset_object_init_pose(
     range_list = [pose_range.get(key, (0.0, 0.0)) for key in ["x", "y", "z", "roll", "pitch", "yaw"]]
     ranges = torch.tensor(range_list, device=asset.device)
     rand_samples = math_utils.sample_uniform(ranges[:, 0], ranges[:, 1], (len(env_ids), 6), device=asset.device)
+    if env.common_step_counter < env.cross_task_release_steps:
+        _sample_workspace_task_type(env, env_ids)
     if hasattr(env, "object_roll_choices") and hasattr(env, "object_roll_choice_counts"):
         per_env_choices = env.object_roll_choices[env_ids]
         per_env_counts = env.object_roll_choice_counts[env_ids]
@@ -235,6 +263,10 @@ def reset_object_init_pose(
         rand_samples[:, 3] = roll_values[roll_indices]
 
     positions = root_states[:, 0:3] + env.scene.env_origins[env_ids] + rand_samples[:, 0:3]
+    if env.common_step_counter < env.cross_task_release_steps:
+        task_type = env.workspace_task_type[env_ids]
+        starts_on_left = (task_type == 0) | (task_type == 2)
+        positions[:, 1] = env.scene.env_origins[env_ids, 1] + _sample_workspace_y(env, starts_on_left)
     orientations_delta = math_utils.quat_from_euler_xyz(rand_samples[:, 3], rand_samples[:, 4], rand_samples[:, 5])
     orientations = math_utils.quat_mul(root_states[:, 3:7], orientations_delta)
     if roll_choices or hasattr(env, "object_roll_choices"):

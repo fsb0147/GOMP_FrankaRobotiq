@@ -134,7 +134,6 @@ class ClippedDifferentialIKAction(DifferentialInverseKinematicsAction):
         self._clip[:, :, 1] = torch.tensor(cfg.action_clip[1], device=self.device).repeat(self.num_envs, 1)
         self._scale = torch.tensor(cfg.action_scale, device=self.device).repeat(self.num_envs, 1)
 
-
 @configclass
 class ClippedDifferentialInverseKinematicsActionCfg(DifferentialInverseKinematicsActionCfg):
     class_type: type[ActionTerm] = ClippedDifferentialIKAction

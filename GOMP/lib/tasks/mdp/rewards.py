@@ -194,6 +194,51 @@ def reach_object_potential(
     return rwd_reach
 
 
+def max_bimanual_reach_object_potential(
+    env: GOMPRLEnv,
+    object_cfg: SceneEntityCfg = SceneEntityCfg("object"),
+    ee_frame_cfg: SceneEntityCfg = SceneEntityCfg("ee_frame"),
+    ee_frame_cfg_2: SceneEntityCfg = SceneEntityCfg("ee_frame_2"),
+    previous_ee_state_attr: str = "previous_ee_state",
+    previous_ee_state_attr_2: str = "previous_ee_state_2",
+    use_potential: bool = True,
+    k_1: float = 0.302,
+    k_2: float = 243.12,
+    gamma: float = 0.995,
+    max_reward: float = 2.5,
+    reward_func: str = "exp",
+    std: float = 0.02,
+) -> torch.Tensor:
+    """Return the larger of the left- and right-arm reach rewards per environment."""
+    left_reward = reach_object_potential(
+        env,
+        object_cfg=object_cfg,
+        ee_frame_cfg=ee_frame_cfg,
+        previous_ee_state_attr=previous_ee_state_attr,
+        use_potential=use_potential,
+        k_1=k_1,
+        k_2=k_2,
+        gamma=gamma,
+        max_reward=max_reward,
+        reward_func=reward_func,
+        std=std,
+    )
+    right_reward = reach_object_potential(
+        env,
+        object_cfg=object_cfg,
+        ee_frame_cfg=ee_frame_cfg_2,
+        previous_ee_state_attr=previous_ee_state_attr_2,
+        use_potential=use_potential,
+        k_1=k_1,
+        k_2=k_2,
+        gamma=gamma,
+        max_reward=max_reward,
+        reward_func=reward_func,
+        std=std,
+    )
+    return torch.maximum(left_reward, right_reward)
+
+
 def bimanual_reach_object_potential(
     env: GOMPRLEnv,
     object_cfg: SceneEntityCfg = SceneEntityCfg("object"),

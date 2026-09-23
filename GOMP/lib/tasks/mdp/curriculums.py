@@ -46,6 +46,8 @@ class curricul_object_manip_success_stable_vel(ManagerTermBase):
         end_lin_vel_threshold: float = 0.01,
         start_ang_vel_threshold: float = 1.0,
         end_ang_vel_threshold: float = 0.1,
+        energy_term_names: tuple[str, ...] = (),
+        energy_active_weight: float = -1e-4,
     ) -> float:
         # update term settings
         if env.common_step_counter > start_steps:
@@ -57,9 +59,31 @@ class curricul_object_manip_success_stable_vel(ManagerTermBase):
             self._term_cfg.params["ang_vel_threshold"] = start_ang_vel_threshold - scale * (start_ang_vel_threshold -
                                                                                             end_ang_vel_threshold)
             env.termination_manager.set_term_cfg(term_name, self._term_cfg)
+            # Enable energy cost at the same transition as the velocity course.
+            # Checking the current weight also handles resumed runs without
+            # repeatedly replacing the reward terms on every curriculum call.
+            for energy_term_name in energy_term_names:
+                energy_term_cfg = env.reward_manager.get_term_cfg(energy_term_name)
+                if energy_term_cfg.weight != energy_active_weight:
+                    energy_term_cfg.weight = energy_active_weight
+                    env.reward_manager.set_term_cfg(energy_term_name, energy_term_cfg)
         else:
             scale = 0.0
         return scale
+
+
+def curricul_cross_workspace_ratio(
+    env: GOMPRLEnv,
+    env_ids: Sequence[int],
+    switch_steps: int = 150000,
+    release_steps: int = 300000,
+    early_ratio: float = 0.20,
+    late_ratio: float = 0.80,
+) -> float:
+    """Expose the controlled ratio; -1 means full-box independent sampling."""
+    if env.common_step_counter >= release_steps:
+        return -1.0
+    return early_ratio if env.common_step_counter < switch_steps else late_ratio
 
 
 class curricul_action_scale(ManagerTermBase):
