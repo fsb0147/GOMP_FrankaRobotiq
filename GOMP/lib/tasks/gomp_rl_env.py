@@ -138,18 +138,6 @@ class GOMPRLEnv(ManagerBasedRLEnv):
         self.previous_ee_state_2 = None
         self.previous_obj_state = None
 
-        # Reset-task class used only to control same-zone/cross-zone sampling:
-        # 0=left->left, 1=right->right, 2=left->right, 3=right->left.
-        self.workspace_task_type = torch.zeros(
-            cfg.scene.num_envs, dtype=torch.long, device=cfg.sim.device
-        )
-        self.workspace_left_max_y = float(getattr(cfg, "workspace_left_max_y", 0.3525))
-        self.workspace_right_min_y = float(getattr(cfg, "workspace_right_min_y", 0.60))
-        self.cross_task_ratio_early = float(getattr(cfg, "cross_task_ratio_early", 0.20))
-        self.cross_task_ratio_late = float(getattr(cfg, "cross_task_ratio_late", 0.80))
-        self.cross_task_switch_steps = int(getattr(cfg, "cross_task_switch_steps", 150000))
-        self.cross_task_release_steps = int(getattr(cfg, "cross_task_release_steps", 300000))
-
         # Filtered bimanual point-cloud contact state used by the manipulation
         # reward. These buffers are intentionally not policy observations.
         num_envs = cfg.scene.num_envs

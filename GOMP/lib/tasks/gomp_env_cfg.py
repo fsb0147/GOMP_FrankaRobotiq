@@ -160,13 +160,24 @@ class CommandsCfg:
 class RewardsAutoCfg():
     """Reward terms for the MDP."""
     reaching_object = RewTerm(
-        func=mdp.max_bimanual_reach_object_potential,
+        func=mdp.reach_object_potential,
         params={
             "object_cfg": SceneEntityCfg("object"),
             "ee_frame_cfg": SceneEntityCfg("ee_frame"),
-            "ee_frame_cfg_2": SceneEntityCfg("ee_frame_2"),
             "previous_ee_state_attr": "previous_ee_state",
-            "previous_ee_state_attr_2": "previous_ee_state_2",
+            "use_potential": True,
+            "k_1": 0.3,
+            "k_2": 200.0,
+        },
+        weight=0.2,
+    )
+
+    reaching_object_2 = RewTerm(
+        func=mdp.reach_object_potential,
+        params={
+            "object_cfg": SceneEntityCfg("object"),
+            "ee_frame_cfg": SceneEntityCfg("ee_frame_2"),
+            "previous_ee_state_attr": "previous_ee_state_2",
             "use_potential": True,
             "k_1": 0.3,
             "k_2": 200.0,
@@ -324,16 +335,6 @@ class EventAutoCfg():
 @configclass
 class CurriculumAutoCfg:
     """Curriculum terms for the MDP."""
-    cross_zone_ratio = CurrTerm(
-        func=mdp.curricul_cross_workspace_ratio,
-        params={
-            "switch_steps": 150000,
-            "release_steps": 300000,
-            "early_ratio": 0.20,
-            "late_ratio": 0.80,
-        },
-    )
-
     stable_vel = CurrTerm(func=mdp.curricul_object_manip_success_stable_vel,
                           params={
                               "term_name": "object_manip_success",
@@ -406,12 +407,6 @@ class GOMPEnvCfg(ManagerBasedRLEnvCfg):
     obj_operate_range: List[List[float]] = [[0.2, -0.25], [0.8, 1.2025]]
     obj_default_height: float = 0.2  # default height to init object above table before computing z axis
     obj_begin_x: float = 0.5
-    workspace_left_max_y: float = 0.3525
-    workspace_right_min_y: float = 0.60
-    cross_task_ratio_early: float = 0.20
-    cross_task_ratio_late: float = 0.80
-    cross_task_switch_steps: int = 150000
-    cross_task_release_steps: int = 300000
     num_points: int = 512
     num_points_grasp: int = 1000
     table_height: float = TABLE_HEIGHT

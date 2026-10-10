@@ -72,20 +72,6 @@ class curricul_object_manip_success_stable_vel(ManagerTermBase):
         return scale
 
 
-def curricul_cross_workspace_ratio(
-    env: GOMPRLEnv,
-    env_ids: Sequence[int],
-    switch_steps: int = 150000,
-    release_steps: int = 300000,
-    early_ratio: float = 0.20,
-    late_ratio: float = 0.80,
-) -> float:
-    """Expose the controlled ratio; -1 means full-box independent sampling."""
-    if env.common_step_counter >= release_steps:
-        return -1.0
-    return early_ratio if env.common_step_counter < switch_steps else late_ratio
-
-
 class curricul_action_scale(ManagerTermBase):
 
     def __init__(self, cfg: CurriculumTermCfg, env: GOMPRLEnv):
