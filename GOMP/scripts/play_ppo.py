@@ -874,6 +874,26 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
     agent_cfg: RslRlBaseRunnerCfg = cli_args.update_rsl_rl_cfg(agent_cfg, args_cli)
     env_cfg.scene.num_envs = args_cli.num_envs if args_cli.num_envs is not None else env_cfg.scene.num_envs
 
+    # Dedicated object-8 inference can keep the reset XY fixed while leaving
+    # reset_object_target_state.random_init_xy enabled, so each episode still
+    # gets a fresh target sampled from the configured operating/green box.
+    if os.environ.get("GOMP_FIXED_OBJECT_INIT_XY", "0") == "1":
+        init_term = env_cfg.events.reset_object_init_pose
+        pose_range = dict(init_term.params["pose_range"])
+        pose_range["x"] = (0.0, 0.0)
+        pose_range["y"] = (0.0, 0.0)
+        init_term.params["pose_range"] = pose_range
+        xy_min, xy_max = env_cfg.obj_operate_range
+        init_x = float(env_cfg.obj_begin_x)
+        init_y = float(os.environ.get("GOMP_OBJECT_BEGIN_Y", env_cfg.obj_begin_y))
+        print(
+            "[FIXED_OBJECT_INIT] XY offsets disabled; "
+            f"initial_xy=({init_x:.4f},{init_y:.4f}), "
+            f"target_xy_bounds=x[{float(xy_min[0]):.4f},{float(xy_max[0]):.4f}] "
+            f"y[{float(xy_min[1]):.4f},{float(xy_max[1]):.4f}]",
+            flush=True,
+        )
+
     # set the environment seed
     # note: certain randomizations occur in the environment initialization so we set the seed here
     env_cfg.seed = agent_cfg.seed

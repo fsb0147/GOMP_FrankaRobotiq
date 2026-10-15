@@ -90,7 +90,16 @@ import pickle
 import torch
 from datetime import datetime
 
-os.environ.setdefault("NVDR_DEVICE", args_cli.nvdr_device)
+# NVDR point-cloud rendering can be pinned to one GPU via NVDR_DEVICE. In
+# distributed training, "local" assigns each rank's renderer to the same
+# device as its Isaac environment and Student model, avoiding concentration
+# of all rasterization work on one GPU.
+_nvdr_device = os.environ.get("NVDR_DEVICE", args_cli.nvdr_device)
+if _nvdr_device.lower() in {"local", "auto"}:
+    _nvdr_local_rank = int(os.environ.get("LOCAL_RANK", "0")) if args_cli.distributed else 0
+    _nvdr_device = f"cuda:{_nvdr_local_rank}"
+    print(f"[NVDR] Using rank-local rasterization device: {_nvdr_device}")
+os.environ["NVDR_DEVICE"] = _nvdr_device
 
 import omni
 # from rsl_rl.runners import DistillationRunner, OnPolicyRunner

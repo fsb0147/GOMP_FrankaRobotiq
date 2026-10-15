@@ -183,8 +183,8 @@ class RewardsAutoCfg():
                 joint_names=["panda_joint[1-7]"],
             ),
         },
-        # Enabled by the stable-velocity curriculum after start_steps.
-        weight=0.0,
+        # Apply energy regularization from the first training step.
+        weight=-1e-4,
     )
 
 
@@ -320,8 +320,8 @@ class CurriculumAutoCfg:
                               "term_name": "object_manip_success",
                               "energy_term_name": "energy_penalty",
                               "energy_penalty_weight": -1e-4,
-                              "start_steps": 80000,
-                              "end_steps": 180000,
+                              "start_steps": 100000,
+                              "end_steps": 200000,
                               "start_lin_vel_threshold": 0.3,
                               "end_lin_vel_threshold": 0.01,
                               "start_ang_vel_threshold": 1.2,
@@ -331,6 +331,20 @@ class CurriculumAutoCfg:
 
 @configclass
 class CurriculumAutoActionCfg:
+    # FrankaGOMPEnv.__post_init__ toggles this term through
+    # GOMP_INIT_POS_CURRICULUM for all training tasks. Keep the same disabled
+    # default as CurriculumAutoCfg so the Action task can share that setup.
+    initial_position = CurrTerm(
+        func=mdp.curricul_object_initial_position_range,
+        params={
+            "term_name": "reset_object_init_pose",
+            "enabled": False,
+            "start_steps": 40000,
+            "end_steps": 80000,
+            "start_x_offsets": (-0.1, 0.1),
+            "start_y_offsets": (-0.25, 0.25),
+        },
+    )
     action_scale = CurrTerm(func=mdp.curricul_action_scale,
                             params={
                                 "term_name": "arm_action",
@@ -373,12 +387,11 @@ class GOMPEnvCfg(ManagerBasedRLEnvCfg):
         [-0.3, -torch.pi / 6, -0.2, -2.7432, -0.3335, 1.5269, -torch.pi / 2, 0.0, 0.0],
         [0.3, -torch.pi / 12, 0.2, -1.5237, 0.3335, 2.5744, torch.pi / 2, 0.0, 0.0],
     ]
-    obj_operate_range: List[List[float]] = [[0.2, 0.3525], [0.8, 1.2025]]
+    obj_operate_range: List[List[float]] = [[0.15, 0.20], [0.60, 1.20]]
     obj_default_height: float = 0.2  # default height to init object above table before computing z axis
     obj_begin_x: float = 0.5
-    # Right-arm setup: place the object at the centre of the right-side
-    # operating area before reset-time pose offsets are sampled.
-    obj_begin_y: float = 0.9525
+    # Reference for reset-time Y offsets, aligned with the right-arm base.
+    obj_begin_y: float = 0.70
     num_points: int = 512
     num_points_grasp: int = 1000
     table_height: float = TABLE_HEIGHT

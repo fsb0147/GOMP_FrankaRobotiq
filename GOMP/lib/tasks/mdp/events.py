@@ -1,4 +1,5 @@
 from __future__ import annotations
+import os
 import torch
 from typing import TYPE_CHECKING
 
@@ -183,6 +184,27 @@ def reset_object_target_state(
 
     target_obj_state = torch.cat([target_obj_xy, target_obj_z.unsqueeze(1), target_obj_quat], dim=-1)
     env.obj_goal_state[env_ids] = target_obj_state
+    if os.environ.get("GOMP_LOG_RESET_TARGETS", "0") == "1":
+        init_xy = env.obj_init_position[env_ids]
+        for local_idx, env_id in enumerate(env_ids.detach().cpu().tolist()):
+            print(
+                f"[RESET_SAMPLE] env={env_id} "
+                f"init_xy=({init_xy[local_idx, 0].item():.4f},{init_xy[local_idx, 1].item():.4f}) "
+                f"target_xy=({target_obj_xy[local_idx, 0].item():.4f},{target_obj_xy[local_idx, 1].item():.4f})",
+                flush=True,
+            )
+    if os.environ.get("GOMP_PRINT_TARGET_Z", "0") == "1":
+        logged_env_id = int(os.environ.get("GOMP_PRINT_TARGET_ENV_ID", "0"))
+        logged_index = torch.nonzero(env_ids == logged_env_id, as_tuple=False).flatten()
+        if logged_index.numel() > 0:
+            index = int(logged_index[0].item())
+            local_z = float(target_obj_z[index].item())
+            origin_z = float(env.scene.env_origins[logged_env_id, 2].item())
+            print(
+                f"[TARGET_Z] env={logged_env_id} local={local_z:.5f} "
+                f"world={origin_z + local_z:.5f} table={env.table_height:.5f}",
+                flush=True,
+            )
     if getattr(env, "visualize_target_position", False) and hasattr(env, "_target_frame_ops"):
         env._update_target_position_visualization(env_ids)
 

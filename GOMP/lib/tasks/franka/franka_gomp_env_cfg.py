@@ -245,9 +245,153 @@ class FrankaGOMPEnv(GOMPEnvCfg):
             ee_frame_offset=ee_offset,
         )
 
+    def _load_b601_robot(self, robot_usd: str):
+        """Configure the six-axis B601 without inheriting Franka joint assumptions."""
+        # UsdFileCfg references the USD's defaultPrim directly at /Robot, so
+        # the source /reBot_B601_RS/Geometry/... becomes /Robot/Geometry/....
+        root_link = os.environ.get("GOMP_ROBOT_ARTICULATION_ROOT", "/Geometry/base_link")
+        tool_link = "/Geometry/gripper_end"
+        tool_offset_pos = _env_vec3("GOMP_EE_OFFSET_POS", [-0.03, 0.0, 0.0])
+        arm_init = [float(value) for value in os.environ.get("GOMP_B601_ARM_INIT_RAD", "0,0,0,0,0,0").split(",")]
+        if len(arm_init) != 6:
+            raise ValueError("GOMP_B601_ARM_INIT_RAD must contain six comma-separated joint angles")
+        self.robot_init_joints_box = [arm_init + [0.0, 0.0], arm_init + [0.0, 0.0]]
+
+        robot_cfg = ArticulationCfg(
+            prim_path="{ENV_REGEX_NS}/Robot",
+            articulation_root_prim_path=root_link,
+            spawn=sim_utils.UsdFileCfg(
+                usd_path=robot_usd,
+                activate_contact_sensors=False,
+                rigid_props=sim_utils.RigidBodyPropertiesCfg(
+                    disable_gravity=True,
+                    max_depenetration_velocity=5.0,
+                ),
+                articulation_props=sim_utils.ArticulationRootPropertiesCfg(
+                    enabled_self_collisions=False,
+                    solver_position_iteration_count=16,
+                    solver_velocity_iteration_count=2,
+                ),
+            ),
+            init_state=ArticulationCfg.InitialStateCfg(
+                pos=tuple(_env_vec3("GOMP_ROBOT_POS", [0.0, 0.70, 0.0])),
+                rot=tuple(_env_vec4("GOMP_ROBOT_ROT_WXYZ", [1.0, 0.0, 0.0, 0.0])),
+                joint_pos={
+                    **{f"joint{index + 1}": angle for index, angle in enumerate(arm_init)},
+                    "joint_left": 0.0,
+                    "joint_right": 0.0,
+                },
+            ),
+            actuators={
+                "b601_joint1": ImplicitActuatorCfg(
+                    joint_names_expr=["joint1"],
+                    effort_limit_sim=36.0,
+                    stiffness=500.0,
+                    damping=60.0,
+                ),
+                "b601_joint2": ImplicitActuatorCfg(
+                    joint_names_expr=["joint2"],
+                    effort_limit_sim=36.0,
+                    stiffness=1500.0,
+                    damping=96.0,
+                ),
+                "b601_joint3": ImplicitActuatorCfg(
+                    joint_names_expr=["joint3"],
+                    effort_limit_sim=36.0,
+                    stiffness=1000.0,
+                    damping=76.0,
+                ),
+                "b601_joint4": ImplicitActuatorCfg(
+                    joint_names_expr=["joint4"],
+                    effort_limit_sim=14.0,
+                    stiffness=150.0,
+                    damping=18.0,
+                ),
+                "b601_joint5": ImplicitActuatorCfg(
+                    joint_names_expr=["joint5"],
+                    effort_limit_sim=14.0,
+                    stiffness=80.0,
+                    damping=10.0,
+                ),
+                "b601_joint6": ImplicitActuatorCfg(
+                    joint_names_expr=["joint6"],
+                    effort_limit_sim=14.0,
+                    stiffness=50.0,
+                    damping=7.0,
+                ),
+                "b601_gripper": ImplicitActuatorCfg(
+                    joint_names_expr=["joint_left"],
+                    effort_limit_sim=1904.0,
+                    stiffness=5000.0,
+                    damping=41.28,
+                ),
+            },
+            soft_joint_pos_limit_factor=1.0,
+        )
+        self.scene.robot = robot_cfg
+        # The training launcher disables robot_2 below; preserve the existing
+        # dual-arm scene construction for other entry points.
+        self._load_second_robot(robot_cfg)
+        self.events.reset_robot.params["reset_type"] = "default"
+        self.observations.robot_state.joint_state.params["asset_cfg"] = SceneEntityCfg(
+            "robot", joint_names=["joint[1-6]"]
+        )
+        self.observations.robot_state.joint_state_2.params["asset_cfg"] = SceneEntityCfg(
+            "robot_2", joint_names=["joint[1-6]"]
+        )
+        self.rewards.energy_penalty.params["robot_cfg"] = SceneEntityCfg(
+            "robot", joint_names=["joint[1-6]"]
+        )
+
+        ee_offset = OffsetCfg(pos=tool_offset_pos)
+        max_pos, max_ori = self.max_pos, self.max_ori
+        self.actions.arm_action = ClippedDifferentialInverseKinematicsActionCfg(
+            asset_name="robot",
+            joint_names=["joint[1-6]"],
+            body_name="gripper_end",
+            controller=DifferentialIKControllerCfg(
+                command_type="pose", use_relative_mode=True, ik_method="dls"
+            ),
+            body_offset=ee_offset,
+            action_scale=(max_pos, max_pos, max_pos, max_ori, max_ori, max_ori),
+            action_clip=(
+                (-max_pos, -max_pos, -max_pos, -max_ori, -max_ori, -max_ori),
+                (max_pos, max_pos, max_pos, max_ori, max_ori, max_ori),
+            ),
+        )
+        self._load_second_arm_action()
+
+        marker_cfg = FRAME_MARKER_CFG.copy()
+        marker_cfg.markers["frame"].scale = (0.1, 0.1, 0.1)
+        marker_cfg.prim_path = "/Visuals/FrameTransformer"
+        self.scene.ee_frame = FrameTransformerCfg(
+            prim_path=f"{{ENV_REGEX_NS}}/Robot{root_link}",
+            debug_vis=self.ee_debug_vis,
+            visualizer_cfg=marker_cfg,
+            target_frames=[
+                FrameTransformerCfg.FrameCfg(
+                    prim_path=f"{{ENV_REGEX_NS}}/Robot{tool_link}",
+                    name="end_effector",
+                    offset=OffsetCfg(pos=_env_vec3("GOMP_EE_FRAME_OFFSET_POS", tool_offset_pos)),
+                ),
+            ],
+        )
+        self._load_second_ee_frame(
+            base_prim_path=f"{{ENV_REGEX_NS}}/Robot_2{root_link}",
+            target_prim_path=f"{{ENV_REGEX_NS}}/Robot_2{tool_link}",
+            ee_frame_offset=OffsetCfg(pos=_env_vec3("GOMP_EE_FRAME_OFFSET_POS", tool_offset_pos)),
+        )
+        print(
+            f"[INFO] B601 robot: usd={robot_usd}, base={robot_cfg.init_state.pos}, "
+            f"tool=gripper_end+{tool_offset_pos}, arm_init={arm_init}"
+        )
+
     def _load_robot(self):
         robot_usd = os.environ.get("GOMP_ROBOT_USD") or os.environ.get("GOMP_COMBINED_SCENE_USD")
         if robot_usd:
+            if os.path.basename(robot_usd) == "reBot_B601_RS.usda":
+                self._load_b601_robot(robot_usd)
+                return
             # Spawn a custom USD that contains the Franka articulation.
             robotiq_closed_pos = _robotiq_closed_position_rad()
             robotiq_has_mimic = os.environ.get("GOMP_ROBOTIQ_HAS_MIMIC", "1").strip().lower() not in {
@@ -718,7 +862,9 @@ class FrankaGOMPEnv(GOMPEnvCfg):
         if table_usd:
             self.scene.table = AssetBaseCfg(
                 prim_path="{ENV_REGEX_NS}/Table",
-                init_state=AssetBaseCfg.InitialStateCfg(pos=[0, 0, 0], rot=[1, 0, 0, 0]),
+                init_state=AssetBaseCfg.InitialStateCfg(
+                    pos=_env_vec3("GOMP_TABLE_POS", [0.0, 0.0, 0.0]), rot=[1, 0, 0, 0]
+                ),
                 spawn=sim_utils.UsdFileCfg(
                     usd_path=table_usd,
                     rigid_props=sim_utils.RigidBodyPropertiesCfg(kinematic_enabled=True),
@@ -780,11 +926,14 @@ class FrankaGOMPActionCurriEnv(GOMPActionCurriEnvCfg, FrankaGOMPEnv):
 class FrankaGOMPStuEnv(GOMPStuEnvCfg, FrankaGOMPEnv):
 
     def __post_init__(self):
-        FrankaGOMPEnv.__post_init__(self)
+        # Run the Student config post-init as well as the shared Franka setup.
+        # Its super() chain reaches FrankaGOMPEnv through the MRO, then adds
+        # optional virtual-camera marker spheres after the base setup.
+        GOMPStuEnvCfg.__post_init__(self)
 
 
 @configclass
 class FrankaGOMPStuUnseenEnv(GOMPStuUnseenEnvCfg, FrankaGOMPEnv):
 
     def __post_init__(self):
-        FrankaGOMPEnv.__post_init__(self)
+        GOMPStuUnseenEnvCfg.__post_init__(self)

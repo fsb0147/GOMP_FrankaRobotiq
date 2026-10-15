@@ -1,0 +1,53 @@
+{
+    "version": "1.0",
+    "file_records": [
+        {
+            "source_url": "/home/roborock/ubuntu_share_4070/reBot-Isaacsim-main/usd/RS-rebot-dev-arm/RS-rebot-dev-arm.usda",
+            "source_hash": "f8ad0e70fed3a0e85c78f7948e0b5455944d41a6",
+            "target_url": "./RS-rebot-dev-arm.usda",
+            "target_hash": "46601b732591679f0e22d0e96206efce66775d52"
+        },
+        {
+            "source_url": "/home/roborock/ubuntu_share_4070/reBot-Isaacsim-main/usd/RS-rebot-dev-arm/payloads/RS-rebot-dev-arm_base.usd",
+            "source_hash": "2cf87835c767cfe8b51fd2e65719ad8a22d1791c",
+            "target_url": "./SubUSDs/RS-rebot-dev-arm_base.usd",
+            "target_hash": "c787cc887f2c8cb44a97e94eac1c0cc9d8aec128"
+        },
+        {
+            "source_url": "/home/roborock/ubuntu_share_4070/reBot-Isaacsim-main/usd/RS-rebot-dev-arm/payloads/Physics/mujoco.usda",
+            "source_hash": "fc5956b975bd42820f7282fc8c7ddc3bca01a793",
+            "target_url": "./SubUSDs/mujoco.usda",
+            "target_hash": "af39ebcb3f944a0e6429f9baee1b2bf62ea2e58f"
+        },
+        {
+            "source_url": "/home/roborock/ubuntu_share_4070/reBot-Isaacsim-main/usd/RS-rebot-dev-arm/payloads/RS-rebot-dev-arm_physics.usd",
+            "source_hash": "80acdcf4a2350055341c3d9ff107a90435b6c594",
+            "target_url": "./SubUSDs/RS-rebot-dev-arm_physics.usd",
+            "target_hash": "1eb116cf73ba0a1e3ad743b0abb298330de4eee0"
+        },
+        {
+            "source_url": "/home/roborock/ubuntu_share_4070/reBot-Isaacsim-main/usd/RS-rebot-dev-arm/payloads/instances.usda",
+            "source_hash": "526e2e092bd0ca931bd58c1738fdf619b4c97649",
+            "target_url": "./SubUSDs/instances.usda",
+            "target_hash": "a59dd72702081b5d14a8829706d8f7cfe250fbb8"
+        },
+        {
+            "source_url": "/home/roborock/ubuntu_share_4070/reBot-Isaacsim-main/usd/RS-rebot-dev-arm/payloads/robot.usda",
+            "source_hash": "10723116d27893fa0e7b4d1da4c4bb6bc9fecd1d",
+            "target_url": "./SubUSDs/robot.usda",
+            "target_hash": "13a86ca11f70c646b9d82cc67cec495a46a06f0a"
+        },
+        {
+            "source_url": "/home/roborock/ubuntu_share_4070/reBot-Isaacsim-main/usd/RS-rebot-dev-arm/payloads/RS-rebot-dev-arm_meshes.usd",
+            "source_hash": "fbc58d532c2100d44a5057b59a5f7d769a6e6510",
+            "target_url": "./SubUSDs/RS-rebot-dev-arm_meshes.usd",
+            "target_hash": "a4bd26e941ccf51f8ec746afa1a16ba6c2649de8"
+        },
+        {
+            "source_url": "/home/roborock/ubuntu_share_4070/reBot-Isaacsim-main/usd/RS-rebot-dev-arm/payloads/materials.usda",
+            "source_hash": "d9da54711febfb4478689b4fa06742f0e1147de5",
+            "target_url": "./SubUSDs/materials.usda",
+            "target_hash": "3e48568a4af6a8743b0af34116cc23b044fec56d"
+        }
+    ]
+}

@@ -1,0 +1,437 @@
+#usda 1.0
+(
+    "re-export 2026-07-17b: urdf-usd-converter 0.3.0 @554f3dc, masses PR#3 + inertia rescale"
+    customLayerData = {
+        dictionary cameraSettings = {
+            dictionary Front = {
+                double3 position = (5, 0, 0)
+                double radius = 5
+            }
+            dictionary Perspective = {
+                double3 position = (0.33126602034294955, 0.08310099243750987, 0.3530992200895896)
+                double3 target = (-2.7997906729542223, -4.850746087275829, -6.7086765399797255)
+            }
+            dictionary Right = {
+                double3 position = (0.24129199843736562, -5, 0.22164318210673836)
+                double radius = 0.22767879962921142
+            }
+            dictionary Top = {
+                double3 position = (0, 0, 5)
+                double radius = 5
+            }
+            string boundCamera = "/OmniverseKit_Persp"
+        }
+        string creator = "URDF USD Converter v0.3.0"
+        dictionary omni_layer = {
+            string authoring_layer = "./reBot_B601_RS.usda"
+        }
+        dictionary renderSettings = {
+        }
+    }
+    defaultPrim = "reBot_B601_RS"
+    doc = """Generated from Composed Stage of root layer urdf/00-arm-rs_asm-v3 (asset transformer, Isaac Sim Structure)
+
+
+Generated from Composed Stage of root layer urdf/00-arm-rs_asm-v3 (asset transformer, Isaac Sim Structure)
+"""
+    kilogramsPerUnit = 1
+    metersPerUnit = 1
+    upAxis = "Z"
+)
+
+def "Render" (
+    hide_in_stage_window = true
+    no_delete = true
+)
+{
+    def "OmniverseKit"
+    {
+        def "HydraTextures" (
+            hide_in_stage_window = true
+            no_delete = true
+        )
+        {
+            def RenderProduct "omni_kit_widget_viewport_ViewportTexture_0" (
+                prepend apiSchemas = ["OmniRtxSettingsCommonAdvancedAPI_1", "OmniRtxSettingsRtAdvancedAPI_1", "OmniRtxSettingsPtAdvancedAPI_1", "OmniRtxPostColorGradingAPI_1", "OmniRtxPostChromaticAberrationAPI_1", "OmniRtxPostBloomPhysicalAPI_1", "OmniRtxPostMatteObjectAPI_1", "OmniRtxPostCompositingAPI_1", "OmniRtxPostDofAPI_1", "OmniRtxPostMotionBlurAPI_1", "OmniRtxPostTvNoiseAPI_1", "OmniRtxPostTonemapIrayReinhardAPI_1", "OmniRtxPostDebugSettingsAPI_1", "OmniRtxDebugSettingsAPI_1"]
+                hide_in_stage_window = true
+                no_delete = true
+            )
+            {
+                rel camera = </OmniverseKit_Persp>
+                token omni:rtx:background:source:texture:textureMode = "repeatMirrored"
+                token omni:rtx:background:source:type = "domeLight"
+                bool omni:rtx:dlss:frameGeneration = 0
+                bool omni:rtx:material:db:nonVisualMaterialCSV:enabled = 0
+                bool omni:rtx:material:db:syncLoads = 1
+                token omni:rtx:post:dlss:execMode = "performance"
+                bool omni:rtx:post:registeredCompositing:invertColorCorrection = 1
+                bool omni:rtx:post:registeredCompositing:invertToneMap = 1
+                bool omni:rtx:pt:lightcache:cached:dontResolveConflicts = 1
+                int omni:rtx:pt:maxSamplesPerLaunch = 2073600
+                int omni:rtx:pt:mgpu:maxPixelsPerRegionExponent = 12
+                color3f omni:rtx:rt:ambientLight:color = (0.1, 0.1, 0.1)
+                bool omni:rtx:rt:demoire = 0
+                bool omni:rtx:rt:lightcache:spatialCache:dontResolveConflicts = 1
+                bool omni:rtx:scene:hydra:materialSyncLoads = 1
+                bool omni:rtx:scene:hydra:mdlMaterialWarmup = 1
+                uint omni:rtx:viewTile:limit = 4294967295
+                rel orderedVars = </Render/Vars/LdrColor>
+                custom bool overrideClipRange = 0
+                uniform int2 resolution = (1280, 720)
+            }
+
+            def RenderProduct "omni_kit_widget_viewport_ViewportTexture_1" (
+                prepend apiSchemas = ["OmniRtxSettingsCommonAdvancedAPI_1", "OmniRtxSettingsRtAdvancedAPI_1", "OmniRtxSettingsPtAdvancedAPI_1", "OmniRtxPostColorGradingAPI_1", "OmniRtxPostChromaticAberrationAPI_1", "OmniRtxPostBloomPhysicalAPI_1", "OmniRtxPostMatteObjectAPI_1", "OmniRtxPostCompositingAPI_1", "OmniRtxPostDofAPI_1", "OmniRtxPostMotionBlurAPI_1", "OmniRtxPostTvNoiseAPI_1", "OmniRtxPostTonemapIrayReinhardAPI_1", "OmniRtxPostDebugSettingsAPI_1", "OmniRtxDebugSettingsAPI_1"]
+                hide_in_stage_window = true
+                no_delete = true
+            )
+            {
+                rel camera = </OmniverseKit_Persp>
+                token omni:rtx:background:source:texture:textureMode = "repeatMirrored"
+                token omni:rtx:background:source:type = "domeLight"
+                bool omni:rtx:dlss:frameGeneration = 0
+                bool omni:rtx:material:db:nonVisualMaterialCSV:enabled = 0
+                bool omni:rtx:material:db:syncLoads = 1
+                token omni:rtx:post:dlss:execMode = "performance"
+                bool omni:rtx:post:registeredCompositing:invertColorCorrection = 1
+                bool omni:rtx:post:registeredCompositing:invertToneMap = 1
+                bool omni:rtx:pt:lightcache:cached:dontResolveConflicts = 1
+                int omni:rtx:pt:maxSamplesPerLaunch = 2073600
+                int omni:rtx:pt:mgpu:maxPixelsPerRegionExponent = 12
+                color3f omni:rtx:rt:ambientLight:color = (0.1, 0.1, 0.1)
+                bool omni:rtx:rt:demoire = 0
+                bool omni:rtx:rt:lightcache:spatialCache:dontResolveConflicts = 1
+                bool omni:rtx:scene:hydra:materialSyncLoads = 1
+                bool omni:rtx:scene:hydra:mdlMaterialWarmup = 1
+                uint omni:rtx:viewTile:limit = 4294967295
+                rel orderedVars = </Render/Vars/LdrColor>
+                custom bool overrideClipRange = 0
+                uniform int2 resolution = (1280, 720)
+            }
+        }
+    }
+
+    def RenderSettings "OmniverseGlobalRenderSettings" (
+        prepend apiSchemas = ["OmniRtxSettingsGlobalRtAdvancedAPI_1", "OmniRtxSettingsGlobalPtAdvancedAPI_1"]
+        no_delete = true
+    )
+    {
+        rel products = [
+            </Render/OmniverseKit/HydraTextures/omni_kit_widget_viewport_ViewportTexture_0>,
+            </Render/OmniverseKit/HydraTextures/omni_kit_widget_viewport_ViewportTexture_1>,
+        ]
+    }
+
+    def "Vars"
+    {
+        def RenderVar "LdrColor" (
+            hide_in_stage_window = true
+            no_delete = true
+        )
+        {
+            uniform string sourceName = "LdrColor"
+        }
+    }
+}
+
+def Xform "reBot_B601_RS" (
+    prepend apiSchemas = ["IsaacRobotAPI"]
+    kind = "component"
+    prepend payload = @./SubUSDs/RS-rebot-dev-arm_physics.usd@
+    prepend references = @./SubUSDs/RS-rebot-dev-arm_base.usd@
+    variants = {
+        string Physics = "physics"
+    }
+    append variantSets = "Physics"
+)
+{
+    string isaac:namespace (
+        displayName = "Namespace"
+        doc = "Namespace of the prim in Isaac Sim"
+    )
+    prepend rel isaac:physics:robotJoints = [
+        </reBot_B601_RS/Physics/root_joint>,
+        </reBot_B601_RS/Physics/joint1>,
+        </reBot_B601_RS/Physics/joint2>,
+        </reBot_B601_RS/Physics/joint3>,
+        </reBot_B601_RS/Physics/joint4>,
+        </reBot_B601_RS/Physics/joint5>,
+        </reBot_B601_RS/Physics/joint6>,
+        </reBot_B601_RS/Physics/j_gripper_end>,
+        </reBot_B601_RS/Physics/joint_left>,
+        </reBot_B601_RS/Physics/joint_right>,
+    ]
+    prepend rel isaac:physics:robotLinks = [
+        </reBot_B601_RS/Geometry/base_link>,
+        </reBot_B601_RS/Geometry/link1>,
+        </reBot_B601_RS/Geometry/link2>,
+        </reBot_B601_RS/Geometry/link3>,
+        </reBot_B601_RS/Geometry/link4>,
+        </reBot_B601_RS/Geometry/link5>,
+        </reBot_B601_RS/Geometry/link6>,
+        </reBot_B601_RS/Geometry/gripper_end>,
+        </reBot_B601_RS/Geometry/gripper_left>,
+        </reBot_B601_RS/Geometry/gripper_right>,
+    ]
+    token isaac:robotType = "Manipulator"
+
+    over "Materials"
+    {
+        def Material "gripper_PhysicsMaterial" (
+            prepend apiSchemas = ["PhysicsMaterialAPI", "PhysxMaterialAPI"]
+        )
+        {
+            float physics:dynamicFriction = 1
+            float physics:staticFriction = 1
+            uniform token physxMaterial:frictionCombineMode = "min"
+            uniform token physxMaterial:restitutionCombineMode = "max"
+        }
+    }
+
+    over "Geometry"
+    {
+        over "gripper_right"
+        {
+            string isaac:nameOverride (
+                displayName = "Name Override"
+                doc = "Name override for prim lookup in base name search"
+            )
+
+            over "pla_right" (
+                instanceable = false
+            )
+            {
+                token visibility = "inherited"
+            }
+
+            over "gripper_right" (
+                instanceable = false
+            )
+            {
+                token visibility = "inherited"
+
+                over "gripper_right" (
+                    prepend apiSchemas = ["MaterialBindingAPI"]
+                )
+                {
+                    rel material:binding:physics = </reBot_B601_RS/Materials/gripper_PhysicsMaterial> (
+                        bindMaterialAs = "weakerThanDescendants"
+                    )
+                }
+            }
+
+            over "cnc_right"
+            {
+                token visibility = "inherited"
+            }
+        }
+
+        over "gripper_left"
+        {
+            string isaac:nameOverride (
+                displayName = "Name Override"
+                doc = "Name override for prim lookup in base name search"
+            )
+
+            over "pla_left" (
+                instanceable = false
+            )
+            {
+                token visibility = "inherited"
+            }
+
+            over "gripper_left" (
+                instanceable = false
+            )
+            {
+                token visibility = "inherited"
+
+                over "gripper_left" (
+                    prepend apiSchemas = ["MaterialBindingAPI"]
+                )
+                {
+                    rel material:binding:physics = </reBot_B601_RS/Materials/gripper_PhysicsMaterial> (
+                        bindMaterialAs = "weakerThanDescendants"
+                    )
+                }
+            }
+
+            over "cnc_left"
+            {
+                token visibility = "inherited"
+            }
+        }
+
+        over "gripper_end"
+        {
+            string isaac:nameOverride (
+                displayName = "Name Override"
+                doc = "Name override for prim lookup in base name search"
+            )
+
+            over "cnc7" (
+                instanceable = false
+            )
+            {
+                token visibility = "inherited"
+            }
+
+            over "gripper_end" (
+                instanceable = false
+            )
+            {
+                over "gripper_end" (
+                    prepend apiSchemas = ["MaterialBindingAPI"]
+                )
+                {
+                    rel material:binding:physics = </reBot_B601_RS/Materials/gripper_PhysicsMaterial> (
+                        bindMaterialAs = "weakerThanDescendants"
+                    )
+                }
+            }
+
+            def Xform "tool_center"
+            {
+                quatd xformOp:orient = (1, 0, 0, 0)
+                double3 xformOp:scale = (1, 1, 1)
+                double3 xformOp:translate = (-0.03, 0, 0)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+            }
+        }
+    }
+    variantSet "Physics" = {
+        "mujoco" (
+            "Composes identically to Physics=physics; see the layer doc in payloads/Physics/mujoco.usda."
+            prepend payload = @./SubUSDs/mujoco.usda@
+        ) {
+
+        }
+        "none" {
+            over "Physics" (
+                active = false
+            )
+            {
+            }
+
+            over "Geometry"
+            {
+                over "base_link" (
+                    apiSchemas = None
+                )
+                {
+                    over "base_link_1" (
+                        active = false
+                    )
+                    {
+                    }
+                }
+
+                over "gripper_left" (
+                    apiSchemas = None
+                )
+                {
+                    over "gripper_left" (
+                        active = false
+                    )
+                    {
+                    }
+                }
+
+                over "gripper_right" (
+                    apiSchemas = None
+                )
+                {
+                    over "gripper_right" (
+                        active = false
+                    )
+                    {
+                    }
+                }
+
+                over "gripper_end" (
+                    apiSchemas = None
+                )
+                {
+                    over "gripper_end" (
+                        active = false
+                    )
+                    {
+                    }
+                }
+
+                over "link6" (
+                    apiSchemas = None
+                )
+                {
+                    over "link6_1" (
+                        active = false
+                    )
+                    {
+                    }
+                }
+
+                over "link5" (
+                    apiSchemas = None
+                )
+                {
+                    over "link5" (
+                        active = false
+                    )
+                    {
+                    }
+                }
+
+                over "link4" (
+                    apiSchemas = None
+                )
+                {
+                    over "link4" (
+                        active = false
+                    )
+                    {
+                    }
+                }
+
+                over "link3" (
+                    apiSchemas = None
+                )
+                {
+                    over "link3" (
+                        active = false
+                    )
+                    {
+                    }
+                }
+
+                over "link2" (
+                    apiSchemas = None
+                )
+                {
+                    over "link2" (
+                        active = false
+                    )
+                    {
+                    }
+                }
+
+                over "link1" (
+                    apiSchemas = None
+                )
+                {
+                    over "link1_1" (
+                        active = false
+                    )
+                    {
+                    }
+                }
+            }
+
+        }
+        "physics" (
+            prepend payload = @./SubUSDs/RS-rebot-dev-arm_physics.usd@
+        ) {
+
+        }
+    }
+}
+

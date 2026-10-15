@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1480" height="1040" viewBox="0 0 1480 1040">
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L10,5 L0,10 z" fill="#455468"/>
+    </marker>
+    <style>
+      text { font-family: sans-serif; fill: #172333; }
+      .title { font-size: 30px; font-weight: 700; }
+      .subtitle { font-size: 16px; fill: #566579; }
+      .head { font-size: 19px; font-weight: 700; }
+      .body { font-size: 15px; }
+      .note { font-size: 14px; fill: #526174; }
+      .box { stroke-width: 2; rx: 14; }
+      .edge { fill: none; stroke: #455468; stroke-width: 2.4; marker-end: url(#arrow); }
+      .thin { fill: none; stroke: #8794a5; stroke-width: 1.8; marker-end: url(#arrow); }
+    </style>
+  </defs>
+  <rect width="1480" height="1040" fill="#f7f9fc"/>
+  <text x="48" y="52" class="title">B601 Student 网络结构与训练数据流</text>
+  <text x="48" y="82" class="subtitle">按当前配置：三相机点云、6关节状态、2层 GRU；动作头输出 6 维动作，抓取几何量作为辅助预测</text>
+
+  <!-- Inputs -->
+  <rect x="48" y="145" width="285" height="280" class="box" fill="#eaf2ff" stroke="#4285d4"/>
+  <text x="72" y="180" class="head" fill="#1f5fae">Student 输入</text>
+  <text x="72" y="218" class="body">视觉传感器（三个视角）</text>
+  <text x="92" y="246" class="body">点云合并 / 采样：512×3</text>
+  <text x="72" y="286" class="body">机器人状态</text>
+  <text x="92" y="314" class="body">ee_state：9维</text>
+  <text x="92" y="340" class="body">joint_state：6维（B601）</text>
+  <text x="92" y="366" class="body">last_action：6维</text>
+  <text x="72" y="400" class="body">初始位置提示：2维</text>
+
+  <!-- ICP feature encoder -->
+  <rect x="395" y="190" width="235" height="190" class="box" fill="#e8f7f2" stroke="#20a17a"/>
+  <text x="512" y="229" class="head" text-anchor="middle">ICP 点云编码器</text>
+  <text x="512" y="263" class="body" text-anchor="middle">点云 + 状态特征</text>
+  <text x="512" y="290" class="body" text-anchor="middle">跨模态特征 token</text>
+  <text x="512" y="333" class="note" text-anchor="middle">train_icp = True</text>
+  <path d="M333 285 H389" class="edge"/>
+
+  <!-- Split -->
+  <path d="M630 285 H680 V260 H720" class="edge"/>
+  <path d="M680 285 V690 H720" class="edge"/>
+
+  <!-- Policy branch -->
+  <rect x="720" y="135" width="300" height="280" class="box" fill="#eef8ed" stroke="#65a84f"/>
+  <text x="870" y="173" class="head" text-anchor="middle" fill="#3f7d2d">动作策略分支</text>
+  <text x="870" y="213" class="body" text-anchor="middle">StateDependentCrossFeatNet</text>
+  <text x="870" y="241" class="note" text-anchor="middle">点云特征 + query</text>
+  <line x1="750" y1="263" x2="990" y2="263" stroke="#b9d5b1"/>
+  <text x="870" y="294" class="body" text-anchor="middle">MLP：2176 → 512 → 256</text>
+  <text x="870" y="329" class="body" text-anchor="middle">2层 GRU（hidden=128）</text>
+  <text x="870" y="364" class="body" text-anchor="middle">动作头：128 → 64 → 6</text>
+  <path d="M1020 275 H1080" class="edge"/>
+  <rect x="1085" y="215" width="325" height="120" class="box" fill="#dff4df" stroke="#4b9b45"/>
+  <text x="1247" y="257" class="head" text-anchor="middle">Student 动作</text>
+  <text x="1247" y="291" class="body" text-anchor="middle">6维 B601 控制输出</text>
+
+  <!-- Grasp auxiliary branch -->
+  <rect x="720" y="510" width="300" height="330" class="box" fill="#fff4e5" stroke="#e69b32"/>
+  <text x="870" y="548" class="head" text-anchor="middle" fill="#a96500">抓取辅助预测分支</text>
+  <text x="870" y="586" class="body" text-anchor="middle">物体点云 token + grasp query</text>
+  <text x="870" y="625" class="body" text-anchor="middle">StateDependentCrossFeatNet</text>
+  <text x="870" y="665" class="body" text-anchor="middle">MLP：2176 → 512 → 256</text>
+  <text x="870" y="705" class="body" text-anchor="middle">2层 GRU（hidden=128）</text>
+  <text x="870" y="745" class="body" text-anchor="middle">抓取预测头</text>
+  <path d="M1020 675 H1080" class="edge"/>
+  <rect x="1085" y="560" width="325" height="235" class="box" fill="#fff0d7" stroke="#e69b32"/>
+  <text x="1247" y="598" class="head" text-anchor="middle">辅助预测输出</text>
+  <text x="1120" y="642" class="body">抓取距离：1维</text>
+  <text x="1120" y="681" class="body">抓取位置：3维</text>
+  <text x="1120" y="720" class="body">抓取旋转：6D</text>
+  <text x="1120" y="766" class="note">训练监督用，不直接作为控制动作</text>
+
+  <!-- Teacher and labels -->
+  <rect x="48" y="540" width="285" height="250" class="box" fill="#f1edff" stroke="#8b6bd6"/>
+  <text x="190" y="579" class="head" text-anchor="middle" fill="#6544b2">训练监督标签</text>
+  <text x="72" y="622" class="body">Teacher（特权观测）</text>
+  <text x="92" y="652" class="body">给出动作标签</text>
+  <text x="72" y="700" class="body">仿真抓取参考</text>
+  <text x="92" y="730" class="body">距离 / 位置 / 朝向标签</text>
+  <text x="72" y="770" class="note">只在训练时提供监督</text>
+  <path d="M333 632 H680 V365 H1080" class="thin"/>
+  <path d="M333 730 H650 V810 H1065 V700 H1080" class="thin"/>
+
+  <!-- Loss footer -->
+  <rect x="395" y="900" width="1015" height="92" class="box" fill="#ffffff" stroke="#9aa7b6"/>
+  <text x="420" y="938" class="head">训练目标</text>
+  <text x="565" y="938" class="body">L_total = L_BC + 100·L_grasp-prob + 100·L_grasp-pos + 10·L_grasp-rot</text>
+  <text x="420" y="972" class="note">BC：Student 动作拟合 Teacher；辅助项：预测抓取距离、位置和 6D 朝向拟合仿真参考。</text>
+  <path d="M1247 335 V875 H1380 V894" class="thin"/>
+  <path d="M1247 795 V875 H1380" class="thin"/>
+</svg>

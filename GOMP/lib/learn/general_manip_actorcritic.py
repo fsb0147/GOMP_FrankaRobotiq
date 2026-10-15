@@ -319,35 +319,37 @@ class StateDependentCrossFeatNet(nn.Module):
 
 class GeneralManipBackbone(nn.Module):
 
-    def __init__(self, cfg):
+    def __init__(self, cfg, obs):
         super().__init__()
 
+        joint_state_dim = obs["robot_state"]["joint_state"][0].numel()
+        last_action_dim = obs["robot_state"]["last_action"].shape[-1]
         self.input_position = getattr(cfg, "input_position", False)
         self.auto_target = True if hasattr(cfg, 'auto_target') and cfg.auto_target else False
         if self.auto_target:
             self.use_goal_embed = True if hasattr(cfg, 'use_goal_embed') and cfg.use_goal_embed else False
             if self.use_goal_embed:
-                feat_dim = 2077 - 9 + 128
-                ctx_dim = 128 + 6 + 14
+                ctx_dim = 128 + last_action_dim + joint_state_dim
                 query_keys = ['object_goal_embed', 'last_action', 'robot_state']
                 self.goal_pose_embed = nn.Embedding(1, 128)
             else:
-                feat_dim = 2077 - 9
-                ctx_dim = 6 + 14
+                ctx_dim = last_action_dim + joint_state_dim
                 query_keys = ['last_action', 'robot_state']
             if self.input_position:
-                feat_dim += 2
-                ctx_dim += 2
+                ctx_dim += obs["object_state"]["object_init_position"].shape[-1]
                 query_keys.append('object_init_position')
         else:
-            feat_dim = 2077
-            ctx_dim = 9 + 6 + 14
+            ctx_dim = obs["object_state"]["object_goal"].shape[-1] + last_action_dim + joint_state_dim
             query_keys = ['object_goal', 'last_action', 'robot_state']
 
+        # StateDependentCrossFeatNet returns 16 attention queries of width 128,
+        # followed by the concatenated context. B601 has six arm joints (12
+        # position/velocity values), whereas Franka has seven (14 values).
+        feat_dim = 16 * 128 + ctx_dim
         self.icp_net: nn.Module = get_icp_model(train_icp=cfg.train_icp)
         self.state_encoder = StateDependentCrossFeatNet(ctx_dim=ctx_dim, query_keys=query_keys)
         self.mlp0 = MLP((feat_dim, 512, 256), 'elu', True, False, use_ln=True, bias=True, pre_ln_bias=True)
-        self.mlp1 = MLP((256 + 6, 128), 'elu', True, False, use_ln=True, bias=True, pre_ln_bias=True)
+        self.mlp1 = MLP((256 + last_action_dim, 128), 'elu', True, False, use_ln=True, bias=True, pre_ln_bias=True)
 
         logger.info(f"{type(self).__name__} has {param_size(self)}M parameters")
 
@@ -432,7 +434,7 @@ class GeneralManipActorCritic(ActorCritic):
 
         self.use_backbone = use_backbone
         if self.use_backbone:
-            self.backbone = GeneralManipBackbone(OmegaConf.create(backbone_cfg))
+            self.backbone = GeneralManipBackbone(OmegaConf.create(backbone_cfg), obs)
             assert actor_obs_normalization == critic_obs_normalization, \
                 "Actor and Critic observation normalization must be the same when using backbone."
             if actor_obs_normalization:

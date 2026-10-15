@@ -28,6 +28,7 @@ class StudentCfg:
     predict_grasp_posi = True
     predict_grasp_rot = True  # this should be same as return_quat in mdp.active_grasp_pose
     use_memory_pred_grasp = True
+    joint_state_dim = 6  # B601 arm joints; use 7 for Franka
     use_joint_velocity = False
 
 

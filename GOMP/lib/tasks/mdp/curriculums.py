@@ -63,14 +63,24 @@ class curricul_object_initial_position_range(ManagerTermBase):
             ("x", start_x_offsets, self._full_x_offsets),
             ("y", start_y_offsets, self._full_y_offsets),
         ):
-            if not (full_offsets[0] <= start_offsets[0] <= start_offsets[1] <= full_offsets[1]):
+            # The operating box is converted to offsets by subtraction, so a
+            # nominal endpoint such as 0.25 can become 0.2499999999999999.
+            tolerance = 1e-9
+            if not (
+                full_offsets[0] - tolerance <= start_offsets[0]
+                <= start_offsets[1] <= full_offsets[1] + tolerance
+            ):
                 raise ValueError(
                     f"Initial-position curriculum {axis} offsets {start_offsets} "
                     f"must lie within the full operating-box offsets {full_offsets}"
                 )
+            bounded_start = (
+                max(start_offsets[0], full_offsets[0]),
+                min(start_offsets[1], full_offsets[1]),
+            )
             pose_range[axis] = tuple(
                 float(start + progress * (full - start))
-                for start, full in zip(start_offsets, full_offsets)
+                for start, full in zip(bounded_start, full_offsets)
             )
         env.event_manager.set_term_cfg(term_name, self._event_cfg)
         return progress
@@ -102,9 +112,8 @@ class curricul_object_manip_success_stable_vel(ManagerTermBase):
     ) -> float:
         # update term settings
         curriculum_started = env.common_step_counter > start_steps
-        energy_weight = energy_penalty_weight if curriculum_started else 0.0
-        if self._energy_term_cfg.weight != energy_weight:
-            self._energy_term_cfg.weight = energy_weight
+        if self._energy_term_cfg.weight != energy_penalty_weight:
+            self._energy_term_cfg.weight = energy_penalty_weight
             env.reward_manager.set_term_cfg(energy_term_name, self._energy_term_cfg)
 
         if curriculum_started:

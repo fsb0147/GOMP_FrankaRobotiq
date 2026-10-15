@@ -53,6 +53,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--no-video", action="store_true", help="Keep per-object success CSVs but do not create MP4 files.")
     parser.add_argument("--seed", type=int, default=123)
     parser.add_argument(
+        "--fixed-roll-deg",
+        type=float,
+        default=None,
+        help="Fix the task object's initial roll for every episode (for example, 0).",
+    )
+    parser.add_argument(
         "--output-dir",
         type=Path,
         default=None,
@@ -108,26 +114,29 @@ def child_environment(args: argparse.Namespace, batch_json: Path, num_envs: int,
             "VIDEO": "0",
             "NUM_ENVS": str(num_envs),
             "CHECKPOINT": str(args.checkpoint),
-            "GOMP_ROBOT_USD": str(ROOT / "assets/franka_base/gomp_franka_robotiq_8axis_deletemimic.usd"),
-            "GOMP_ROBOT_ARTICULATION_ROOT": "/franka",
-            "GOMP_ROBOTIQ_HAS_MIMIC": "0",
-            "GOMP_ROBOT_POS": "0.0,0.9525,0.0",
+            # Match the current B601 right-arm training setup. The checkpoint
+            # has a six-action policy, so do not instantiate the second arm.
+            "GOMP_ROBOT_USD": str(ROOT / "GOMP/data/Rebot601/reBot_B601_RS/reBot_B601_RS.usda"),
+            "GOMP_ROBOT_ARTICULATION_ROOT": "/Geometry/base_link",
+            "GOMP_B601_ARM_INIT_RAD": "0,0,0,0,0,0",
+            "GOMP_SINGLE_ARM": "1",
+            "GOMP_ROBOT_POS": "0.0,0.70,0.0",
             "GOMP_ROBOT_ROT_WXYZ": "1.0,0.0,0.0,0.0",
-            "GOMP_TABLE_USD": "/home/shubao/share/Franka/base/franka_lab/lab_table.usd",
-            "GOMP_TABLE_HEIGHT": "0.116",
+            "GOMP_TABLE_USD": str(ROOT / "GOMP/data/Rebot601/object_table/object_table.usd"),
+            "GOMP_TABLE_POS": "0.11,0.35,0.01",
+            "GOMP_TABLE_HEIGHT": "0.0",
+            "GOMP_OPERATE_RANGE": "0.15,0.20,0.60,1.20",
+            "GOMP_OBJECT_BEGIN_Y": "0.70",
+            "GOMP_INIT_POS_CURRICULUM": "0",
             "GOMP_OBJECT_FILE": str(batch_json),
             "GOMP_TARGET_POSE_FILE": str(args.target_poses),
-            "GOMP_ROBOTIQ_CLOSED_POS_DEG": "46.0",
-            "GOMP_ROBOTIQ_STIFFNESS": "5000.0",
-            "GOMP_ROBOTIQ_DAMPING": "500.0",
-            "GOMP_ROBOTIQ_MAX_FORCE": "30.0",
-            "GOMP_EE_OFFSET_POS": "0.0,0.0,0.14",
+            "GOMP_EE_OFFSET_POS": "-0.03,0.0,0.0",
             "GOMP_CONTACT_ENTER_THRESHOLD": "0.018",
             "GOMP_CONTACT_EXIT_THRESHOLD": "0.023",
             "GOMP_CONTACT_CONFIRM_STEPS": "1",
             "GOMP_BIMANUAL_CONTACT_BONUS": "0.1",
             "GOMP_FORCE_RECOMPUTE_GRASPS": "0",
-            "GOMP_ALLOW_GRASP_CACHE_FALLBACK": "1",
+            "GOMP_ALLOW_GRASP_CACHE_FALLBACK": "0",
             "GOMP_VISUALIZE_OPERATE_RANGE": "1",
             "GOMP_VISUALIZE_TARGET_POSITION": "1",
             "GOMP_PRINT_EPISODE_RESULTS": "1",
@@ -137,6 +146,12 @@ def child_environment(args: argparse.Namespace, batch_json: Path, num_envs: int,
             "PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True",
         }
     )
+    # Shell roll overrides are ignored unless explicitly requested via CLI.
+    env.pop("GOMP_FIXED_ROLL_DEG", None)
+    if args.fixed_roll_deg is not None:
+        env["GOMP_FIXED_ROLL_DEG"] = str(args.fixed_roll_deg)
+    # Keep inference resets deterministic with respect to the configured box.
+    env.pop("GOMP_OBJECT_INIT_POS", None)
     # Ensure stale shell settings do not change the reward used for evaluation.
     env.pop("GOMP_LAMBDA_SINGLE", None)
     env.pop("GOMP_LAMBDA_PROGRESS", None)

@@ -34,11 +34,14 @@ class GeneralManipStudent(nn.Module):
         self.predict_grasp_rot = cfg.predict_grasp_rot
         self.use_memory_pred_grasp = cfg.use_memory_pred_grasp
         self.use_joint_velocity = cfg.use_joint_velocity
+        # B601 has six arm joints; allow other robot configs (e.g. Franka's
+        # seven arm joints) to declare their own observation width.
+        self.joint_state_dim = int(cfg.get("joint_state_dim", 7))
 
         icp_cfg_dict = {
             "keys": {
                 'hand_state': 9,
-                "joint_state": 14 if self.use_joint_velocity else 7,
+                "joint_state": self.joint_state_dim * (2 if self.use_joint_velocity else 1),
                 "last_action": num_actions
             },
         }
@@ -59,7 +62,7 @@ class GeneralManipStudent(nn.Module):
             self.memory = Memory(256,
                                  type=self.rnn_type,
                                  num_layers=self.rnn_num_layers,
-                                 hidden_size=self.rnn_hidden_dim)
+                                 hidden_dim=self.rnn_hidden_dim)
         else:
             assert False
 
@@ -86,7 +89,7 @@ class GeneralManipStudent(nn.Module):
                 self.grasp_memory = Memory(256,
                                            type=self.rnn_type,
                                            num_layers=self.rnn_num_layers,
-                                           hidden_size=self.rnn_hidden_dim)
+                                           hidden_dim=self.rnn_hidden_dim)
             grasp_head_input_dim = self.rnn_hidden_dim if self.use_memory_pred_grasp else 128
             self.grasp_head = MLP([grasp_head_input_dim, 64, output_dim],
                                   'elu',
@@ -186,17 +189,17 @@ class GeneralManipStudent(nn.Module):
 
     def detach_hidden_states(self, dones=None):
         if self.use_memory:
-            self.memory.detach_hidden_states(dones)
+            self.memory.detach_hidden_state(dones)
         if hasattr(self, "grasp_memory") and self.grasp_memory is not None:
-            self.grasp_memory.detach_hidden_states(dones)
+            self.grasp_memory.detach_hidden_state(dones)
 
     @property
     def hidden_states(self):
         if not self.use_memory:
             return None
         if hasattr(self, "grasp_memory") and self.grasp_memory is not None:
-            return self.memory.hidden_states, self.grasp_memory.hidden_states
-        return self.memory.hidden_states
+            return self.memory.hidden_state, self.grasp_memory.hidden_state
+        return self.memory.hidden_state
 
 
 class GeneralManipStudentTeacher(StudentTeacher):

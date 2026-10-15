@@ -82,6 +82,7 @@ class GOMPRLEnv(ManagerBasedRLEnv):
         self.random_table_friction = cfg.random_table_friction
         self.visualize_operate_range = os.environ.get("GOMP_VISUALIZE_OPERATE_RANGE", "0") == "1"
         self.visualize_target_position = os.environ.get("GOMP_VISUALIZE_TARGET_POSITION", "0") == "1"
+        self.target_visualization_z_offset = float(os.environ.get("GOMP_TARGET_VIS_Z_OFFSET", "0.03"))
         self.robot_init_joints_box = {
             "min": torch.tensor(cfg.robot_init_joints_box[0], device=cfg.sim.device, dtype=torch.float32),
             "max": torch.tensor(cfg.robot_init_joints_box[1], device=cfg.sim.device, dtype=torch.float32),
@@ -200,7 +201,7 @@ class GOMPRLEnv(ManagerBasedRLEnv):
         xy_min = self.obj_operate_range["min"].detach().cpu().tolist()
         xy_max = self.obj_operate_range["max"].detach().cpu().tolist()
         env_origins = self.scene.env_origins.detach().cpu().tolist()
-        marker_z = self.table_height + 0.004
+        marker_z = self.table_height + 0.03
 
         for env_id, origin in enumerate(env_origins):
             points = [
@@ -217,7 +218,7 @@ class GOMPRLEnv(ManagerBasedRLEnv):
             marker.CreateWrapAttr(UsdGeom.Tokens.periodic)
             marker.CreateCurveVertexCountsAttr([len(points)])
             marker.CreatePointsAttr(points)
-            marker.CreateWidthsAttr([0.006])
+            marker.CreateWidthsAttr([0.015])
             marker.SetWidthsInterpolation(UsdGeom.Tokens.constant)
             marker.CreateDisplayColorPrimvar(UsdGeom.Tokens.constant).Set([Gf.Vec3f(0.1, 1.0, 0.1)])
 
@@ -247,7 +248,9 @@ class GOMPRLEnv(ManagerBasedRLEnv):
                 frame_xformable = UsdGeom.Xformable(frame.GetPrim())
                 translate_op = frame_xformable.AddTranslateOp()
                 orient_op = frame_xformable.AddOrientOp()
-                translate_op.Set(Gf.Vec3d(origin[0], origin[1], origin[2] + self.table_height))
+                translate_op.Set(
+                    Gf.Vec3d(origin[0], origin[1], origin[2] + self.table_height + self.target_visualization_z_offset)
+                )
                 orient_op.Set(Gf.Quatf(1.0, Gf.Vec3f(0.0, 0.0, 0.0)))
                 env_frame_ops.append((translate_op, orient_op))
 
@@ -267,7 +270,7 @@ class GOMPRLEnv(ManagerBasedRLEnv):
 
         print(
             f"[INFO] Visualizing {num_target_frames} target pose frame(s) per environment "
-            "(X=red, Y=green, Z=blue)."
+            f"(X=red, Y=green, Z=blue), display Z offset={self.target_visualization_z_offset:.3f} m."
         )
 
     def _update_target_position_visualization(self, env_ids: torch.Tensor):
@@ -289,7 +292,7 @@ class GOMPRLEnv(ManagerBasedRLEnv):
                     Gf.Vec3d(
                         origin[0] + target[0],
                         origin[1] + target[1],
-                        origin[2] + target[2],
+                        origin[2] + target[2] + self.target_visualization_z_offset,
                     )
                 )
                 orient_op.Set(
