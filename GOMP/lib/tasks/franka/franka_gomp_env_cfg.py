@@ -26,7 +26,11 @@ from isaaclab.managers import EventTermCfg, SceneEntityCfg
 
 from lib.tasks import mdp
 from lib.tasks.gomp_env_cfg import GOMPEnvCfg, GOMPUnseenEnvCfg, GOMPActionCurriEnvCfg
-from lib.tasks.gomp_stu_env_cfg import GOMPStuEnvCfg, GOMPStuUnseenEnvCfg
+from lib.tasks.gomp_stu_env_cfg import (
+    GOMPActionCurriNVDRTeacherEnvCfg,
+    GOMPStuEnvCfg,
+    GOMPStuUnseenEnvCfg,
+)
 
 import os
 import json
@@ -920,6 +924,15 @@ class FrankaGOMPActionCurriEnv(GOMPActionCurriEnvCfg, FrankaGOMPEnv):
 
     def __post_init__(self):
         FrankaGOMPEnv.__post_init__(self)
+
+
+@configclass
+class FrankaGOMPActionCurriNVDRTeacherEnv(GOMPActionCurriNVDRTeacherEnvCfg, FrankaGOMPEnv):
+    """B601/Franka-compatible Teacher task with three-view NVDR point input."""
+
+    def __post_init__(self):
+        # Also run the inherited optional camera-marker/frustum visualization.
+        GOMPActionCurriNVDRTeacherEnvCfg.__post_init__(self)
 
 
 @configclass

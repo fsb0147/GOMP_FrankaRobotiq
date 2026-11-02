@@ -6,6 +6,12 @@
             "source_hash": "de9d8aeafb62c9af120bf575f548eb5db407f99d",
             "target_url": "./object_table.usd",
             "target_hash": "045dbf08fb269229a0e0f77306408f446a660746"
+        },
+        {
+            "source_url": "/home/roborock/reBot/usd/rebot_lab/object_table/yuanmu_wood.jpg",
+            "source_hash": "b6b81d695164e208b9d63becafff896d498dc518",
+            "target_url": "./SubUSDs/textures/yuanmu_wood.jpg",
+            "target_hash": "b59cc99f148c02f52c58e9fc5c53132775d0dc0f"
         }
     ]
 }

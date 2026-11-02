@@ -6,6 +6,7 @@
 """Launch Isaac Sim Simulator first."""
 
 import argparse
+import math
 import sys
 from pathlib import Path
 
@@ -20,6 +21,19 @@ import cli_args_ppo as cli_args  # isort: skip
 
 # add argparse arguments
 parser = argparse.ArgumentParser(description="Train an RL agent with RSL-RL.")
+parser.add_argument("--record_pointcloud_video", action="store_true",
+                    help="Render the actual pre-action Teacher/Student point-cloud input at every control step.")
+parser.add_argument("--record_pointcloud_video_dir", type=str, default=None)
+parser.add_argument("--export_pointcloud_frames", action="store_true",
+                    help="Export each pre-action point cloud as PLY + NPZ alongside the point-cloud video.")
+parser.add_argument("--record_episode_joint_commands", action="store_true",
+                    help="Record B601 joint targets per episode: Student at 60 Hz, Teacher at physics frequency.")
+parser.add_argument("--record_episode_joint_commands_dir", type=str, default=None)
+parser.add_argument("--record_episode_joint_positions", action="store_true",
+                    help="Record actual B601 joint positions after each IK/physics step (80 Hz), before reset; includes t=0.")
+parser.add_argument("--record_episode_joint_positions_dir", type=str, default=None)
+parser.add_argument("--eval_episodes", type=int, default=50)
+parser.add_argument("--eval_episode_length_s", type=float, default=None)
 parser.add_argument("--video", action="store_true", default=False, help="Record videos during training.")
 parser.add_argument("--video_length", type=int, default=200, help="Length of the recorded video (in steps).")
 parser.add_argument(
@@ -179,6 +193,8 @@ cli_args.add_rsl_rl_args(parser)
 AppLauncher.add_app_launcher_args(parser)
 # parse the arguments
 args_cli, hydra_args = parser.parse_known_args()
+if args_cli.export_pointcloud_frames:
+    args_cli.record_pointcloud_video = True
 # always enable cameras to record video
 if args_cli.video or args_cli.record_env_images or args_cli.record_env_videos:
     args_cli.enable_cameras = True
@@ -898,6 +914,12 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
     # note: certain randomizations occur in the environment initialization so we set the seed here
     env_cfg.seed = agent_cfg.seed
     env_cfg.sim.device = args_cli.device if args_cli.device is not None else env_cfg.sim.device
+    if args_cli.eval_episodes <= 0:
+        raise ValueError("--eval_episodes must be positive")
+    if args_cli.eval_episode_length_s is not None:
+        if not math.isfinite(args_cli.eval_episode_length_s) or args_cli.eval_episode_length_s <= 0:
+            raise ValueError("--eval_episode_length_s must be finite and positive")
+        env_cfg.episode_length_s = args_cli.eval_episode_length_s
     if args_cli.trajectory_file:
         if args_cli.trajectory_timeout_s <= 0.0:
             raise ValueError("--trajectory_timeout_s must be positive.")
@@ -1063,7 +1085,8 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
 
     dt = env.unwrapped.step_dt
     record_env_videos = args_cli.record_env_videos
-    record_env_results = args_cli.record_env_results or record_env_videos
+    record_env_results = (args_cli.record_env_results or record_env_videos or args_cli.record_pointcloud_video
+                          or args_cli.record_episode_joint_commands or args_cli.record_episode_joint_positions)
     env_video_recorder = None
     record_object_ids = None
     result_output_dir = None
@@ -1085,6 +1108,50 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
             print(f"[ENV_OBJECT_MAP] env={env_id} object_id={object_id}")
     elif record_env_results:
         print(f"[INFO] Recording per-environment success CSV only to: {result_output_dir}")
+
+    pointcloud_recorder = None
+    pointcloud_is_student = agent_cfg.class_name == "DistillationRunner"
+    if args_cli.record_pointcloud_video:
+        if right_policy is not None:
+            raise ValueError("Point-cloud input recording currently requires one policy")
+        from scripts.pointcloud_video import PointCloudVideoRecorder
+        pointcloud_recorder = PointCloudVideoRecorder(
+            args_cli.record_pointcloud_video_dir or result_output_dir / "pointcloud_videos",
+            record_object_ids,
+            args_cli.record_env_video_fps if args_cli.record_env_video_fps > 0 else 1.0 / dt,
+            args_cli.record_env_video_width, args_cli.record_env_video_height,
+            policy_kind="Student" if pointcloud_is_student else "Teacher",
+            export_frames=args_cli.export_pointcloud_frames, control_dt=dt,
+        )
+        atexit.register(pointcloud_recorder.close)
+
+    joint_command_recorder = None
+    if args_cli.record_episode_joint_commands:
+        if right_policy is not None:
+            raise ValueError("Episode joint-command recording currently supports a single B601 arm")
+        from scripts.episode_joint_commands import EpisodeJointCommandRecorder
+        joint_command_recorder = EpisodeJointCommandRecorder(
+            args_cli.record_episode_joint_commands_dir or result_output_dir / "joint_commands",
+            env.unwrapped.scene["robot"], env.unwrapped.action_manager, record_object_ids,
+            env.unwrapped.physics_dt,
+            sample_rate_hz=60.0 if pointcloud_is_student else None,
+        )
+        atexit.register(joint_command_recorder.close)
+        print(f"[INFO] Recording per-episode joint command CSVs: {joint_command_recorder.root}")
+
+    joint_position_recorder = None
+    if args_cli.record_episode_joint_positions:
+        if right_policy is not None:
+            raise ValueError("Actual joint recording currently supports a single B601 arm")
+        from scripts.episode_joint_positions import EpisodeJointPositionRecorder
+        joint_position_recorder = EpisodeJointPositionRecorder(
+            args_cli.record_episode_joint_positions_dir or result_output_dir / "joint_positions",
+            env.unwrapped.scene["robot"], env.unwrapped.scene, record_object_ids,
+            env.unwrapped.physics_dt, env.unwrapped.cfg.decimation,
+        )
+        atexit.register(joint_position_recorder.close)
+        print(f"[INFO] Recording actual joint positions every {env.unwrapped.physics_dt:.4f}s "
+              f"({1.0 / env.unwrapped.physics_dt:.1f} Hz), after each IK/physics step: {joint_position_recorder.root}")
 
     record_env_images = args_cli.record_env_images
     frame_idx_per_env = None
@@ -1134,7 +1201,7 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
         "0", "false", "no", "off"
     }
     print_episode_results = os.environ.get("GOMP_PRINT_EPISODE_RESULTS", "1") == "1"
-    test_time = args_cli.trajectory_episodes if trajectory_controller is not None else 50
+    test_time = args_cli.trajectory_episodes if trajectory_controller is not None else args_cli.eval_episodes
     if args_cli.video and not exit_after_video:
         print(
             f"[BIMANUAL_PLAY] recording the first {args_cli.video_length} steps, "
@@ -1171,6 +1238,15 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
             # Agent stepping. In dual-policy mode each checkpoint remains a
             # normal 6-D single-arm policy; only the environment-facing tensor
             # is composed into [left 6-D, right 6-D].
+            if pointcloud_recorder is not None:
+                # Clone before inference: preserve the exact pre-action sensor
+                # tensor even if an observation normalizer mutates its input.
+                if pointcloud_is_student:
+                    pointcloud_input = obs["sensor"]["object_partial_cloud"].clone()
+                    pointcloud_target_xy = None
+                else:
+                    pointcloud_input = obs["object_state"]["object_pcd"].clone()
+                    pointcloud_target_xy = env.unwrapped.obj_goal_state[:, :2].clone()
             if right_policy is not None:
                 left_actions = policy(_single_arm_observations(obs, arm_index=0))
                 right_actions = right_policy(_single_arm_observations(obs, arm_index=1))
@@ -1236,6 +1312,12 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
                 actions = policy(obs)
                 if isinstance(actions, tuple):
                     actions = actions[0]
+            if pointcloud_recorder is not None:
+                pointcloud_recorder.write(
+                    pointcloud_input, actions, total_buffer, episode_step_buffer,
+                    (total_buffer < test_time).detach().cpu().numpy(),
+                    target_xy=pointcloud_target_xy,
+                )
             if actions.shape[-1] != env.num_actions:
                 raise RuntimeError(
                     f"Inference policy produced {actions.shape[-1]} actions; expected {env.num_actions}"
@@ -1267,6 +1349,10 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
                 start_mask = (total_buffer < test_time) & (episode_step_buffer == 0)
                 if torch.any(start_mask):
                     episode_start_d_buffer[start_mask] = d_pre_step[start_mask]
+                if joint_command_recorder is not None:
+                    joint_command_recorder.begin_step(total_buffer, episode_step_buffer, total_buffer < test_time)
+                if joint_position_recorder is not None:
+                    joint_position_recorder.begin_step(total_buffer, episode_step_buffer, total_buffer < test_time)
                 obs, _, dones, extras = env.step(actions)
                 if debug_contacts and debug_step % debug_every == 0 and hasattr(env.unwrapped, "ee_object_pcd_distance_2"):
                     base_env = env.unwrapped
@@ -1302,6 +1388,10 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
                 }
                 success_env = term_dones.get("object_manip_success", env.unwrapped.success_env.bool())
                 success_done_mask = done_mask & success_env
+                if joint_command_recorder is not None:
+                    joint_command_recorder.finish_episodes(done_mask, success_env, term_dones)
+                if joint_position_recorder is not None:
+                    joint_position_recorder.finish_episodes(done_mask, success_env, term_dones)
                 if torch.any(done_mask):
                     done_slots = total_buffer[done_mask]
                     final_d_buffer[done_mask, done_slots] = d_pre_step[done_mask]
@@ -1409,6 +1499,13 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
 
     if trajectory_controller is not None:
         trajectory_controller.write_log()
+
+    if pointcloud_recorder is not None:
+        pointcloud_recorder.close()
+    if joint_command_recorder is not None:
+        joint_command_recorder.close()
+    if joint_position_recorder is not None:
+        joint_position_recorder.close()
 
     if record_env_results:
         if env_video_recorder is not None:

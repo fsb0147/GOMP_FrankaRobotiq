@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import math
 import torch
 import torch.nn.functional as F
 from typing import TYPE_CHECKING, List, Optional, Sequence
@@ -353,6 +354,7 @@ class NvdrCameraCfg:
     at: tuple[float, float, float] = (0.5, 0.0, 0.0)
     up: tuple[float, float, float] = (0.0, 0.0, 1.0)
     track_object: bool = False
+    intrinsics: Optional[tuple[float, float, float, float]] = None  # fx, fy, cx, cy in pixels
 
 
 def get_nvdr_point_cloud_at_viewpoint(
@@ -392,7 +394,9 @@ def get_nvdr_point_cloud_at_viewpoint(
 
     # Cache projection matrix when FOV / clip / aspect / device stay the same to avoid tiny recompute cost.
     proj_cache = getattr(env, "_nvdr_proj_cache", None)
-    proj_key = (env.num_envs, float(fov), float(z_near), float(z_far), float(aspect), str(render_device))
+    intrinsics = tuple(camera_cfg.intrinsics) if camera_cfg.intrinsics is not None else None
+    proj_key = (env.num_envs, float(fov), float(z_near), float(z_far), float(aspect),
+                height, width, intrinsics, str(render_device))
     if proj_cache is not None and proj_cache.get("key") == proj_key:
         proj = proj_cache["proj"]
     else:
@@ -403,6 +407,15 @@ def get_nvdr_point_cloud_at_viewpoint(
         proj = torch.zeros((env.num_envs, 4, 4), device=render_device, dtype=torch.float32)
         proj[:, 0, 0] = z_near / x
         proj[:, 1, 1] = z_near / y
+        if intrinsics is not None:
+            fx, fy, cx, cy = intrinsics
+            if not all(math.isfinite(v) for v in intrinsics) or fx <= 0 or fy <= 0:
+                raise ValueError("NVDR intrinsics require finite fx,fy,cx,cy and positive focal lengths")
+            proj[:, 0, 0] = 2.0 * fx / width
+            proj[:, 1, 1] = 2.0 * fy / height
+            proj[:, 0, 2] = 2.0 * cx / width - 1.0
+            # Camera Y is negated below, and pixel v increases downward.
+            proj[:, 1, 2] = 1.0 - 2.0 * cy / height
         proj[:, 2, 2] = (z_far + z_near) / (z_far - z_near)
         proj[:, 2, 3] = -(2.0 * z_far * z_near) / (z_far - z_near)
         proj[:, 3, 2] = 1.0
@@ -526,17 +539,16 @@ def get_nvdr_point_cloud_at_viewpoint(
     mask_flat = mask.view(env.num_envs, -1)
     valid_counts = mask_flat.sum(dim=-1)  # [B]
 
-    # Build sampling probabilities; add tiny epsilon to avoid zero-sum rows.
+    # Background pixels have exactly zero probability. Only empty images get
+    # a dummy sampling index, which is zeroed explicitly below.
     probs = mask_flat.float()
-    EPS = 1e-6
-    probs = probs.add(EPS)
-    probs = probs / probs.sum(dim=-1, keepdim=True)
+    no_valid = valid_counts == 0
+    probs[no_valid, 0] = 1.0
 
     idx = torch.multinomial(probs, num_samples=num_obj_point, replacement=True)  # [B, K]
     render_clouds = torch.gather(points_flat, 1, idx.unsqueeze(-1).expand(-1, -1, 3))
 
     # If an env has no valid points, zero its cloud.
-    no_valid = valid_counts == 0
     if no_valid.any():
         render_clouds[no_valid] = 0
 
@@ -547,6 +559,31 @@ def get_nvdr_point_cloud_at_viewpoint(
     return render_clouds
 
 
+def _sample_valid_point_cloud(points: torch.Tensor, num_points: int):
+    """Sample each environment independently, excluding zero/NaN/Inf points.
+
+    Keep all valid entries if there are too few and pad by repeating valid
+    entries. Entirely missing clouds return zero placeholders AND a zero count;
+    no real object position can be inferred for those environments.
+    """
+    if points.ndim != 3 or points.shape[-1] != 3 or points.shape[1] == 0 or num_points <= 0:
+        raise ValueError("Expected nonempty [B,N,3] cloud and positive sample count")
+    valid = torch.isfinite(points).all(dim=-1) & (points != 0).any(dim=-1)
+    counts = valid.sum(dim=1)
+    weights = valid.float()
+    weights[counts == 0, 0] = 1.0
+    # Independent per-env replacement samples; used only where padding is needed.
+    indices = torch.multinomial(weights, num_points, replacement=True)
+    keep = min(num_points, points.shape[1])
+    scores = torch.rand(valid.shape, device=points.device).masked_fill(~valid, -1.0)
+    chosen = scores.topk(keep, dim=1).indices
+    preserve = torch.arange(keep, device=points.device)[None, :] < counts[:, None]
+    indices[:, :keep] = torch.where(preserve, chosen, indices[:, :keep])
+    sampled = torch.gather(points, 1, indices[..., None].expand(-1, -1, 3))
+    sampled[counts == 0] = 0.0
+    return sampled, counts
+
+
 def get_nvdr_point_cloud_at_viewpoint_multi_camera(
     env: GOMPRLEnv,
     camera_cfgs: list[NvdrCameraCfg],
@@ -555,15 +592,39 @@ def get_nvdr_point_cloud_at_viewpoint_multi_camera(
     nvdr_device: Optional[torch.device] = None,
     cat_init_posi: bool = False,
     use_relative_init_posi: bool = True,
+    use_relative_target_posi: bool = False,
 ):
     render_clouds_list = []
     for i, camera_cfg in enumerate(camera_cfgs):
         render_clouds_i = get_nvdr_point_cloud_at_viewpoint(env, camera_cfg, num_obj_point_each, nvdr_device)
         render_clouds_list.append(render_clouds_i)
 
-    render_clouds = torch.cat(render_clouds_list, dim=1)  # [N, 512*n, 3]
-    idx = torch.randperm(render_clouds.shape[1])[:num_obj_point]
-    render_clouds = render_clouds[:, idx, :]  # [N, 512, 3]
+    if not render_clouds_list:
+        raise ValueError("At least one NVDR camera is required")
+    render_clouds, valid_counts = _sample_valid_point_cloud(
+        torch.cat(render_clouds_list, dim=1), num_obj_point
+    )
+    missing = valid_counts == 0
+    env.nvdr_valid_point_counts = valid_counts
+    env.nvdr_observation_missing = missing
+    if missing.any() and not getattr(env, "_nvdr_missing_warning_printed", False):
+        import warnings
+        warnings.warn("All NVDR views are missing for some environments: returning zero placeholders, "
+                      "not a valid object observation. Check camera coverage; "
+                      "env.nvdr_observation_missing identifies these environments.")
+        env._nvdr_missing_warning_printed = True
+
+    # The extra point uses the existing position-input channel. In target mode,
+    # its XY is the commanded goal relative to the camera-cloud centroid;
+    # both positions are in environment-local coordinates.
+    if use_relative_target_posi:
+        if not cat_init_posi:
+            raise ValueError("use_relative_target_posi requires cat_init_posi=True")
+        mean_pos = render_clouds.mean(dim=1)
+        target_relative_xy = env.obj_goal_state[:, :2] - mean_pos[:, :2]
+        position_point = torch.cat([target_relative_xy, mean_pos[:, 2:3]], dim=1)
+        position_point[missing] = 0.0
+        return torch.cat([render_clouds, position_point.unsqueeze(1)], dim=1)
 
     # Estimate and latch the object init xy at reset using the centroid of the rendered cloud.
     # This runs only for envs whose episode_length_buf was reset to 0 in the current step.
@@ -582,10 +643,12 @@ def get_nvdr_point_cloud_at_viewpoint_multi_camera(
         if use_relative_init_posi:
             init_posi = env.obj_init_position_render - mean_pos[:, :2]
             init_posi = torch.cat([init_posi, mean_pos[:, 2:3]], dim=1)
+            init_posi[missing] = 0.0
             render_clouds = torch.cat([render_clouds, init_posi.unsqueeze(1)], dim=1)
 
         else:
             init_posi = torch.cat([env.obj_init_position_render, mean_pos[:, 2:3]], dim=1)
+            init_posi[missing] = 0.0
             render_clouds = torch.cat([render_clouds, init_posi.unsqueeze(1)], dim=1)
 
     return render_clouds

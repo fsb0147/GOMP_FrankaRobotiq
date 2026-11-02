@@ -1,0 +1,11 @@
+{
+    "version": "1.0",
+    "file_records": [
+        {
+            "source_url": "/home/roborock/ubuntu_share_4070/object_table/object_table.usd",
+            "source_hash": "de9d8aeafb62c9af120bf575f548eb5db407f99d",
+            "target_url": "./object_table.usd",
+            "target_hash": "045dbf08fb269229a0e0f77306408f446a660746"
+        }
+    ]
+}

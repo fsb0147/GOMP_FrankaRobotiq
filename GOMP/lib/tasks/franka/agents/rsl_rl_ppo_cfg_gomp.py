@@ -9,7 +9,10 @@ import math
 import os
 
 
+# Preserve the fixed reference used to train the existing B601 checkpoints.
 _POLICY_CENTER_Y = float(os.environ.get("GOMP_POLICY_CENTER_Y", "0.9525"))
+if not math.isfinite(_POLICY_CENTER_Y):
+    raise ValueError("GOMP_POLICY_CENTER_Y must be finite")
 
 
 @configclass

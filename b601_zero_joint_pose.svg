@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="690" viewBox="0 0 1100 690">
+ <defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8" fill="#475569"/></marker></defs>
+ <rect width="1100" height="690" fill="#f8fafc"/>
+ <g font-family="sans-serif" fill="#0f172a">
+ <text x="45" y="48" font-size="27" font-weight="bold">B601：六个关节均为 0° 时的模型初始姿态</text>
+ <text x="45" y="80" font-size="17" fill="#64748b">侧视示意（沿 −Y 看向机械臂）；圆点为 USD 关节轴锚点，连线非外壳轮廓</text>
+ <path d="M90 480H1000M465 500V130" stroke="#94a3b8" stroke-width="2" marker-end="url(#a)"/>
+ <text x="985" y="510" font-size="19">+X</text><text x="480" y="145" font-size="19">+Z</text>
+ <path d="M630 480H1000" stroke="#b8c3ce" stroke-width="12"/>
+ <text x="760" y="514" font-size="16" fill="#64748b">桌面高度 Z = 0（示意）</text>
+ <rect x="425" y="445" width="80" height="35" rx="6" fill="#334155"/>
+ <polyline points="465,480 464.5,390 489,306 206,306 479,219 584,161 628,219 827,219" fill="none" stroke="#16a085" stroke-width="22" stroke-linejoin="round" stroke-linecap="round"/>
+ <polyline points="465,480 464.5,390 489,306 206,306 479,219 584,161 628,219 827,219" fill="none" stroke="#d1fae5" stroke-width="3"/>
+ <g fill="#fff" stroke="#0f766e" stroke-width="5">
+ <circle cx="464.5" cy="390" r="13"/><circle cx="489" cy="306" r="13"/><circle cx="206" cy="306" r="13"/><circle cx="479" cy="219" r="13"/><circle cx="584" cy="161" r="13"/><circle cx="628" cy="219" r="13"/>
+ </g>
+ <g font-size="17">
+ <text x="322" y="402">joint1 · 基座关节</text><text x="500" y="340">joint2 · 肩关节</text><text x="80" y="342">joint3 · 肘关节</text>
+ <text x="350" y="193">joint4 · 腕部 1</text><text x="510" y="120">joint5 · 腕部 2</text><text x="640" y="185">joint6 · 腕部 3</text>
+ </g>
+ <path d="M790 195H835V243H790" fill="none" stroke="#334155" stroke-width="9"/>
+ <path d="M780 207V231M768 219H792" stroke="#e11d48" stroke-width="3"/>
+ <text x="850" y="215" font-size="18">夹爪端</text>
+ <text x="755" y="272" font-size="17" fill="#be123c">TCP ≈ (0.272, 0.700, 0.218) m</text>
+ <text x="140" y="380" font-size="18" fill="#0f766e">向 −X 折回</text>
+ <text x="280" y="155" font-size="18" fill="#0f766e">再向 +X 伸出</text>
+ <text x="320" y="535" font-size="18">基座：(0, 0.70, 0) m</text>
+ <rect x="45" y="565" width="1010" height="88" rx="12" fill="#e2e8f0"/>
+ <text x="65" y="597" font-size="18">关节角：[0°, 0°, 0°, 0°, 0°, 0°]　≠　连杆全部伸直；零角由模型关节坐标定义。</text>
+ <text x="65" y="628" font-size="17" fill="#475569">CSV 的 joint1～joint6 按上述编号对应；夹爪开合关节不在这六列中。侧视图隐藏了 Y 方向偏移。</text>
+ </g>
+</svg>

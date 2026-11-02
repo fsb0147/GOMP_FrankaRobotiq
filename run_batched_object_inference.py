@@ -51,7 +51,17 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--height", type=int, default=480)
     parser.add_argument("--fps", type=float, default=30.0)
     parser.add_argument("--no-video", action="store_true", help="Keep per-object success CSVs but do not create MP4 files.")
+    parser.add_argument("--record-pointcloud-video", action="store_true",
+                        help="Save Teacher/Student pre-action point-cloud projections and action/frame CSVs.")
+    parser.add_argument("--export-pointcloud-frames", action="store_true",
+                        help="Export every pre-action input cloud as PLY + NPZ, grouped by object and episode.")
+    parser.add_argument("--record-episode-joint-commands", action="store_true",
+                        help="Save B601 joint-target CSVs per episode: Student at 60 Hz, Teacher at physics frequency.")
+    parser.add_argument("--record-episode-joint-positions", action="store_true",
+                        help="Save actual B601 joint positions after every IK/physics step (12.5 ms by default), before reset.")
     parser.add_argument("--seed", type=int, default=123)
+    parser.add_argument("--episodes", type=int, default=50)
+    parser.add_argument("--episode-timeout-s", type=float, default=None)
     parser.add_argument(
         "--fixed-roll-deg",
         type=float,
@@ -65,6 +75,7 @@ def parse_args() -> argparse.Namespace:
         help="Defaults to inference_env_videos/model_<step>_batched_<timestamp>.",
     )
     parser.add_argument("--dry-run", action="store_true", help="Prepare batches without launching Isaac Sim.")
+    parser.add_argument("--gui", action="store_true", help="Open the Isaac Sim GUI (prefer one GPU/batch).")
     return parser.parse_args()
 
 
@@ -110,7 +121,7 @@ def child_environment(args: argparse.Namespace, batch_json: Path, num_envs: int,
             "CUDA_VISIBLE_DEVICES": gpu_id,
             # CUDA_VISIBLE_DEVICES remaps the selected physical GPU to logical cuda:0.
             "NVDR_DEVICE": "cuda:0",
-            "HEADLESS": "1",
+            "HEADLESS": "0" if args.gui else "1",
             "VIDEO": "0",
             "NUM_ENVS": str(num_envs),
             "CHECKPOINT": str(args.checkpoint),
@@ -122,7 +133,9 @@ def child_environment(args: argparse.Namespace, batch_json: Path, num_envs: int,
             "GOMP_SINGLE_ARM": "1",
             "GOMP_ROBOT_POS": "0.0,0.70,0.0",
             "GOMP_ROBOT_ROT_WXYZ": "1.0,0.0,0.0,0.0",
-            "GOMP_TABLE_USD": str(ROOT / "GOMP/data/Rebot601/object_table/object_table.usd"),
+            "GOMP_TABLE_USD": os.environ.get(
+                "GOMP_TABLE_USD", str(ROOT / "GOMP/data/Rebot601/object_table/object_table.usd")
+            ),
             "GOMP_TABLE_POS": "0.11,0.35,0.01",
             "GOMP_TABLE_HEIGHT": "0.0",
             "GOMP_OPERATE_RANGE": "0.15,0.20,0.60,1.20",
@@ -179,7 +192,21 @@ def run_batch(
         str(ROOT / "run_teacher_inference.sh"),
         "--seed",
         str(args.seed),
+        "--eval_episodes", str(args.episodes),
     ]
+    if args.episode_timeout_s is not None:
+        command.extend(["--eval_episode_length_s", str(args.episode_timeout_s)])
+    if args.record_pointcloud_video or args.export_pointcloud_frames:
+        command.extend(["--record_pointcloud_video", "--record_pointcloud_video_dir",
+                        str(batch_dir / "pointcloud_videos")])
+    if args.export_pointcloud_frames:
+        command.append("--export_pointcloud_frames")
+    if args.record_episode_joint_commands:
+        command.extend(["--record_episode_joint_commands", "--record_episode_joint_commands_dir",
+                        str(batch_dir / "joint_commands")])
+    if args.record_episode_joint_positions:
+        command.extend(["--record_episode_joint_positions", "--record_episode_joint_positions_dir",
+                        str(batch_dir / "joint_positions")])
     if args.no_video:
         command.extend(["--record_env_results", "--record_env_results_dir", str(artifact_dir)])
     else:
@@ -189,6 +216,7 @@ def run_batch(
             "--record_env_video_height", str(args.height),
             "--record_env_video_fps", str(args.fps),
         ])
+    env = child_environment(args, batch_json, len(batch), gpu_id)
     metadata = {
         "batch": batch_number,
         "gpu": gpu_id,
@@ -207,7 +235,6 @@ def run_batch(
 
     log(f"{label} START objects={','.join(object_ids)}")
     log_path = batch_dir / "inference.log"
-    env = child_environment(args, batch_json, len(batch), gpu_id)
     with log_path.open("w", encoding="utf-8", buffering=1) as logfile:
         process = subprocess.Popen(
             command,

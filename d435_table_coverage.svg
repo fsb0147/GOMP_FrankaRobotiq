@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="690" viewBox="0 0 1500 690">
+<defs><pattern id="blind" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><rect width="9" height="9" fill="#fff0f1"/><line x1="0" y1="0" x2="0" y2="9" stroke="#f5a7ad" stroke-width="3"/></pattern></defs>
+<rect width="1500" height="690" fill="#fafbfe"/>
+<g font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" fill="#17243b">
+<text x="750" y="42" text-anchor="middle" font-size="27" font-weight="bold">Back / Side 相机：完整桌面覆盖图</text>
+<text x="750" y="77" text-anchor="middle" font-size="17">桌面 Z=0 m · X=[0.11,0.91]、Y=[−0.55,1.25] · 长边 Y 横向</text>
+<text x="750" y="105" text-anchor="middle" font-size="15" fill="#59677a">绿色框为操作区：X=[0.15,0.60]、Y=[0.20,1.20]；相机外移量为 0</text>
+<text x="378.0" y="151" text-anchor="middle" font-size="22" fill="#2585dc" font-weight="bold">蓝色 Back</text>
+<text x="378.0" y="180" text-anchor="middle" font-size="16">台面可见 1.372 m² / 1.440 m²（95.3%）</text>
+<rect x="90" y="210" width="576.0" height="256.0" fill="url(#blind)"/>
+<polygon points="90.000,466.000 90.000,210.000 666.000,210.000 666.000,299.594 582.126,466.000" fill="#2585dc" fill-opacity=".32" stroke="#2585dc" stroke-width="2"/>
+<line x1="90.0" y1="210" x2="90.0" y2="466.0" stroke="#94a3b8" stroke-opacity=".3"/><text x="90.0" y="490.0" text-anchor="middle" font-size="13">-0.55</text>
+<line x1="266.0" y1="210" x2="266.0" y2="466.0" stroke="#94a3b8" stroke-opacity=".3"/><text x="266.0" y="490.0" text-anchor="middle" font-size="13">0.00</text>
+<line x1="330.0" y1="210" x2="330.0" y2="466.0" stroke="#94a3b8" stroke-opacity=".3"/><text x="330.0" y="490.0" text-anchor="middle" font-size="13">0.20</text>
+<line x1="458.0" y1="210" x2="458.0" y2="466.0" stroke="#94a3b8" stroke-opacity=".3"/><text x="458.0" y="490.0" text-anchor="middle" font-size="13">0.60</text>
+<line x1="586.0" y1="210" x2="586.0" y2="466.0" stroke="#94a3b8" stroke-opacity=".3"/><text x="586.0" y="490.0" text-anchor="middle" font-size="13">1.00</text>
+<line x1="666.0" y1="210" x2="666.0" y2="466.0" stroke="#94a3b8" stroke-opacity=".3"/><text x="666.0" y="490.0" text-anchor="middle" font-size="13">1.25</text>
+<line x1="90" y1="466.0" x2="666.0" y2="466.0" stroke="#94a3b8" stroke-opacity=".3"/><text x="78" y="471.0" text-anchor="end" font-size="13">0.11</text>
+<line x1="90" y1="405.20000000000005" x2="666.0" y2="405.20000000000005" stroke="#94a3b8" stroke-opacity=".3"/><text x="78" y="410.20000000000005" text-anchor="end" font-size="13">0.30</text>
+<line x1="90" y1="309.20000000000005" x2="666.0" y2="309.20000000000005" stroke="#94a3b8" stroke-opacity=".3"/><text x="78" y="314.20000000000005" text-anchor="end" font-size="13">0.60</text>
+<line x1="90" y1="210.0" x2="666.0" y2="210.0" stroke="#94a3b8" stroke-opacity=".3"/><text x="78" y="215.0" text-anchor="end" font-size="13">0.91</text>
+<rect x="330.0" y="309.20000000000005" width="320" height="144.0" fill="none" stroke="#119b36" stroke-width="4"/>
+<rect x="90" y="210" width="576.0" height="256.0" fill="none" stroke="#526079" stroke-width="2"/>
+<text x="60" y="201" font-size="15">X (m)</text><text x="678.0" y="490.0" font-size="15">Y (m)</text>
+<text x="378.0" y="529.0" text-anchor="middle" font-size="17" fill="#2585dc">绿色框覆盖 0.413 m² / 0.450 m²（91.9%）</text>
+<text x="1108.0" y="151" text-anchor="middle" font-size="22" fill="#9752c7" font-weight="bold">紫色 Side</text>
+<text x="1108.0" y="180" text-anchor="middle" font-size="16">台面可见 1.146 m² / 1.440 m²（79.6%）</text>
+<rect x="820" y="210" width="576.0" height="256.0" fill="url(#blind)"/>
+<polygon points="820.000,466.000 820.000,391.162 851.988,210.000 1289.591,210.000 1289.587,466.000" fill="#9752c7" fill-opacity=".32" stroke="#9752c7" stroke-width="2"/>
+<line x1="820.0" y1="210" x2="820.0" y2="466.0" stroke="#94a3b8" stroke-opacity=".3"/><text x="820.0" y="490.0" text-anchor="middle" font-size="13">-0.55</text>
+<line x1="996.0" y1="210" x2="996.0" y2="466.0" stroke="#94a3b8" stroke-opacity=".3"/><text x="996.0" y="490.0" text-anchor="middle" font-size="13">0.00</text>
+<line x1="1060.0" y1="210" x2="1060.0" y2="466.0" stroke="#94a3b8" stroke-opacity=".3"/><text x="1060.0" y="490.0" text-anchor="middle" font-size="13">0.20</text>
+<line x1="1188.0" y1="210" x2="1188.0" y2="466.0" stroke="#94a3b8" stroke-opacity=".3"/><text x="1188.0" y="490.0" text-anchor="middle" font-size="13">0.60</text>
+<line x1="1316.0" y1="210" x2="1316.0" y2="466.0" stroke="#94a3b8" stroke-opacity=".3"/><text x="1316.0" y="490.0" text-anchor="middle" font-size="13">1.00</text>
+<line x1="1396.0" y1="210" x2="1396.0" y2="466.0" stroke="#94a3b8" stroke-opacity=".3"/><text x="1396.0" y="490.0" text-anchor="middle" font-size="13">1.25</text>
+<line x1="820" y1="466.0" x2="1396.0" y2="466.0" stroke="#94a3b8" stroke-opacity=".3"/><text x="808" y="471.0" text-anchor="end" font-size="13">0.11</text>
+<line x1="820" y1="405.20000000000005" x2="1396.0" y2="405.20000000000005" stroke="#94a3b8" stroke-opacity=".3"/><text x="808" y="410.20000000000005" text-anchor="end" font-size="13">0.30</text>
+<line x1="820" y1="309.20000000000005" x2="1396.0" y2="309.20000000000005" stroke="#94a3b8" stroke-opacity=".3"/><text x="808" y="314.20000000000005" text-anchor="end" font-size="13">0.60</text>
+<line x1="820" y1="210.0" x2="1396.0" y2="210.0" stroke="#94a3b8" stroke-opacity=".3"/><text x="808" y="215.0" text-anchor="end" font-size="13">0.91</text>
+<rect x="1060.0" y="309.20000000000005" width="320" height="144.0" fill="none" stroke="#119b36" stroke-width="4"/>
+<rect x="820" y="210" width="576.0" height="256.0" fill="none" stroke="#526079" stroke-width="2"/>
+<text x="790" y="201" font-size="15">X (m)</text><text x="1408.0" y="490.0" font-size="15">Y (m)</text>
+<text x="1108.0" y="529.0" text-anchor="middle" font-size="17" fill="#9752c7">绿色框覆盖 0.323 m² / 0.450 m²（71.7%）</text>
+<rect x="220" y="572" width="25" height="18" fill="url(#blind)" stroke="#f5a7ad"/><text x="258" y="587" font-size="16">斜线区域：该相机看不到</text>
+<rect x="710" y="572" width="25" height="18" fill="none" stroke="#119b36" stroke-width="3"/><text x="748" y="587" font-size="16">绿色边框：物体初始 / 目标采样区</text>
+<text x="750" y="626" text-anchor="middle" font-size="16">两路共同盲区位于绿色框的右下角附近，即小 X、大 Y 区域。</text>
+<text x="750" y="659" text-anchor="middle" font-size="13" fill="#64748b">几何视野投影，不含机械臂遮挡；物体有高度时覆盖边界会变化。降采样不改变视野。</text>
+</g></svg>

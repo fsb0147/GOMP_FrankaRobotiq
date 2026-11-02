@@ -6,12 +6,11 @@
 from isaaclab.utils import configclass
 from isaaclab_rl.rsl_rl import RslRlOnPolicyRunnerCfg, RslRlDistillationAlgorithmCfg, RslRlDistillationStudentTeacherCfg
 from lib.tasks.franka.agents.rsl_rl_ppo_cfg_gomp import (
-    FrankaGOMPRslRlPpoActorCriticCfg as TeacherActorCriticCfg,)
+    FrankaGOMPRslRlPpoActorCriticCfg as TeacherActorCriticCfg,
+    _POLICY_CENTER_Y,
+)
 import math
 import os
-
-
-_POLICY_CENTER_Y = float(os.environ.get("GOMP_POLICY_CENTER_Y", "0.9525"))
 
 
 @configclass

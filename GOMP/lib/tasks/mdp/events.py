@@ -254,12 +254,16 @@ def reset_object_init_pose(
     if roll_choices:
         # A 90-degree roll changes the object's vertical extent. Recompute the
         # root Z from the rotated local bounding-box corners so the object's
-        # lowest point remains on the configured table surface.
+        # lowest point remains on the configured table surface, plus any
+        # explicitly requested clearance for drop/settling tests.
         object_bbox = env.obj_bbox[env_ids]
         bbox_quat = orientations.unsqueeze(1).expand(-1, object_bbox.shape[1], -1)
         rotated_bbox = math_utils.quat_apply(bbox_quat, object_bbox)
         rotated_min_z = rotated_bbox[:, :, 2].min(dim=1).values
-        positions[:, 2] = env.scene.env_origins[env_ids, 2] + env.table_height - rotated_min_z
+        positions[:, 2] = (
+            env.scene.env_origins[env_ids, 2] + env.table_height - rotated_min_z
+            + getattr(env, "obj_init_z_offset", 0.0)
+        )
     # velocities
     range_list = [velocity_range.get(key, (0.0, 0.0)) for key in ["x", "y", "z", "roll", "pitch", "yaw"]]
     ranges = torch.tensor(range_list, device=asset.device)

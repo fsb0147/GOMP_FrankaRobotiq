@@ -105,8 +105,8 @@ class GeneralManipStudent(nn.Module):
             if object_pcd.shape[1] > self.obj_num_points:
                 assert self.input_position, f"object points > {self.obj_num_points}, while input_position is False"
                 assert object_pcd.shape[1] == self.obj_num_points + 1
-                object_pcd = object_pcd[:, :self.obj_num_points]  # [N, obj_num_points, 3]
                 object_init_posi_render = object_pcd[:, -1, :2]  #  [N, 2]
+                object_pcd = object_pcd[:, :self.obj_num_points]  # [N, obj_num_points, 3]
                 return object_pcd, object_init_posi_render
             else:
                 return object_pcd, None

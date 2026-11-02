@@ -34,6 +34,16 @@ gym.register(
 )
 
 gym.register(
+    id="Isaac-Franka-GOMP-Tea-Action-NVDR",
+    entry_point="lib.tasks.gomp_rl_env:GOMPRLEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{__name__}.franka_gomp_env_cfg:FrankaGOMPActionCurriNVDRTeacherEnv",
+        "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_ppo_cfg_gomp:FrankaGOMPActionCurriPPORunnerCfg",
+    },
+)
+
+gym.register(
     id="Isaac-Franka-GOMP-Stu",
     entry_point="lib.tasks.gomp_rl_env:GOMPRLEnv",
     disable_env_checker=True,
